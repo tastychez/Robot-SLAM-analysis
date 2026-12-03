@@ -47,7 +47,11 @@ class Frontend:
     # ---------- loop closures ----------
     def try_loop_closure(self, k):
         mode = self.cfg.loop_mode
-        if mode == "off" or k < self.cfg.loop_min_gap:
+        if mode == "off":
+            return None
+        if k < self.cfg.loop_min_gap:
+            if mode == "icp":
+                print(f"ICP node {k}: waiting for {self.cfg.loop_min_gap} keyframes")
             return None
         result = self._oracle(k) if mode == "oracle" else self._icp(k)
         self.last_result = result
@@ -84,6 +88,10 @@ class Frontend:
             if d < self.cfg.loop_search_radius:
                 cands.append((d, i))
         if not cands:
+            print(
+                f"ICP node {k}: no candidates within "
+                f"{self.cfg.loop_search_radius:.2f} m"
+            )
             return None
         cands.sort()
         best = None
