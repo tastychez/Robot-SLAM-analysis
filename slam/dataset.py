@@ -4,12 +4,12 @@
     run = latest_run()                 # newest folder in runs/   (or load_run("runs/sample"))
     run.summary["odometry_error_every_step"]["rmse_position_m"]
 
-    # ICP (Zaraius): pairs of scans with a starting guess and the true answer
+    # ICP: pairs of scans with a starting guess and the true answer
     for pair in run.icp_pairs("loop"):
         pose, stats = icp(pair["source"], pair["target"], init=pair["init"])
         print(pair["i"], pair["j"], pose - pair["truth"])
 
-    # Optimizer (David): a pose graph ready to optimize, plus the answer key
+    # Optimizer: a pose graph ready to optimize, plus the answer key
     graph = run.graph(loops="oracle")  # odometry edges + ground-truth loop closures with noise
     optimize(graph)
     print(run.evaluate(graph.poses())) # RMSE / final error vs the true poses

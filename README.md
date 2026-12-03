@@ -15,7 +15,7 @@ Without uv: `python3 -m venv .venv && source .venv/bin/activate && pip install -
 
 Adding a package: `uv add <name>` (it updates `pyproject.toml` and `uv.lock`, commit both).
 
-## ICP draft (`icp.py`, Zaraius)
+## ICP draft (`icp.py`)
 
 Current ICP code is a rough draft but has most of the functions needed. Currently just creates some fake data and performs point to plane icp
 
@@ -140,7 +140,7 @@ run = latest_run()            # newest run in runs/, or load_run("runs/sample")
 run.summary["odometry_error_every_step"]      # RMSE, final and max position / heading error
 ```
 
-**ICP (Zaraius).** Scan pairs with a starting guess and the true answer, so you can score your ICP right away:
+**ICP.** Scan pairs with a starting guess and the true answer, so you can score your ICP right away:
 
 ```python
 from slam.icp import icp
@@ -149,7 +149,7 @@ for pair in run.icp_pairs("loop"):            # or "consecutive"; true_scans=Tru
     print(pair["i"], pair["j"], pose - pair["truth"])
 ```
 
-**Optimizer (David).** A pose graph that starts from the odometry guess, plus the answer key:
+**Optimizer.** A pose graph that starts from the odometry guess, plus the answer key:
 
 ```python
 from slam.optimizer import optimize
