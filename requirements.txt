@@ -1,4 +1,6 @@
+# for people not using uv (uv users: pyproject.toml + uv.lock are the source of truth)
 numpy>=1.26
 pygame>=2.5
 matplotlib>=3.8
+sympy>=1.14
 pytest>=8

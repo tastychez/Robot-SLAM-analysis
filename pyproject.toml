@@ -10,12 +10,14 @@ requires-python = ">=3.12"
 dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
+    "pygame>=2.6",
     "sympy>=1.14.0",
 ]
 
-[project.scripts]
-robot-slam-analysis = "robot_slam_analysis:main"
+[dependency-groups]
+dev = ["pytest>=8"]
 
-[build-system]
-requires = ["uv_build>=0.12.13,<0.13.0"]
-build-backend = "uv_build"
+[tool.uv]
+# this repo is scripts (run_sim.py, icp.py) plus the slam/ folder, not an installable package,
+# so uv just installs the dependencies (no build step)
+package = false

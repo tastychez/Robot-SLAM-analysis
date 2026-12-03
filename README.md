@@ -4,11 +4,16 @@ A 2D pose graph SLAM simulator for our discrete math project. A differential-dri
 
 ## Setup
 
+With [uv](https://docs.astral.sh/uv/) (what the team uses):
+
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+uv sync                      # makes .venv and installs everything (numpy, pygame, matplotlib, sympy, pytest)
+uv run run_sim.py            # put "uv run" in front of any command below
 ```
+
+Without uv: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`, then run the commands below as written.
+
+Adding a package: `uv add <name>` (it updates `pyproject.toml` and `uv.lock`, commit both).
 
 ## ICP draft (`icp.py`, Zaraius)
 
