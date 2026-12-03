@@ -15,21 +15,6 @@ Without uv: `python3 -m venv .venv && source .venv/bin/activate && pip install -
 
 Adding a package: `uv add <name>` (it updates `pyproject.toml` and `uv.lock`, commit both).
 
-## ICP draft (`icp.py`)
-
-Current ICP code is a rough draft but has most of the functions needed. Currently just creates some fake data and performs point to plane icp
-
-How to run
-
-Requires Python 3.12 or newer and uv.
-
-```bash
-uv sync
-uv run icp.py
-```
-
-Also can you guys use uv for python packages, its like really easy
-
 ## Run it
 
 ```bash
@@ -86,11 +71,11 @@ For now the window starts with the real robot, its lidar and the pose graph draw
 | `slam/robot.py` | true robot motion, gets stuck on walls | done |
 | `slam/sensors.py` | wheel odometry and lidar with noise | done |
 | `slam/controllers.py` | arrow keys and waypoint autopilot | done |
-| `slam/frontend.py` | keyframes, odometry edges, loop-closure search (oracle and ICP) | done, ICP path waits on `icp.py` |
+| `slam/frontend.py` | keyframes, odometry edges, loop-closure search (oracle and ICP) | done |
 | `slam/pose_graph.py` | nodes, edges, edge error, g2o read/write | done |
 | `slam/graph_metrics.py` | Laplacian, connectivity, independent loops, spanning trees | done |
 | `slam/estimator.py` | SLAM estimate shown in blue | waits on `optimizer.py` |
-| `slam/icp.py` | **ICP scan matching** | **TODO** |
+| `slam/icp.py` | ICP scan matching | point-to-plane least squares |
 | `slam/optimizer.py` | **Gauss-Newton pose graph optimization** | **TODO** |
 | `slam/recorder.py` | records every step, saves each run to its own folder automatically | done |
 | `slam/dataset.py` | `load_run` / `latest_run`: load a saved run, ICP test pairs, ready-made graphs | done |
@@ -118,7 +103,7 @@ pose, stats = icp(source, target, init=np.zeros(3), max_iter=30)
 # stats:  {"rmse", "inlier_ratio", "iterations", "converged"}
 ```
 
-Press L twice to switch to ICP mode. Matches are accepted when `rmse < icp_max_rmse` and `inlier_ratio > icp_min_inlier_ratio` (`slam/config.py`).
+ICP only uses correspondences within `icp_max_correspondence_distance` (0.5 m by default); farther pairs are rejected. `rmse` is calculated over gated matches, and `inlier_ratio` counts all source points matched within 0.1 m. Press L twice to switch to ICP mode. Matches are accepted only when ICP converges, `rmse < icp_max_rmse`, and `inlier_ratio > icp_min_inlier_ratio` (`slam/config.py`).
 
 **Optimizer** (`slam/optimizer.py`)
 

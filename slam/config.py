@@ -28,8 +28,9 @@ class OdometryConfig:
 @dataclass
 class LidarConfig:
     noise: bool = True
-    num_beams: int = 61           # one beam every 1.5 degrees
-    fov: float = math.radians(90) # looks 45 degrees left and right of straight ahead
+    # is there somewhere to change duration for how long lidar scan stays on screen, can we make it slightly longer?
+    num_beams: int = 360*4           # 4 beams per degree
+    fov: float = math.radians(360) # looks 45 degrees left and right of straight ahead
     max_range: float = 8.0        # beams that hit nothing within this are invalid
     range_noise: float = 0.02     # Gaussian std on each range reading (m)
     dropout_prob: float = 0.01    # chance a beam returns nothing
@@ -49,6 +50,7 @@ class FrontendConfig:
     loop_search_radius: float = 1.5             # icp mode: candidates within this distance of the current estimate
     oracle_max_dist: float = 1.2                # oracle mode: true distance needed to "recognize" a place
     oracle_noise: tuple = (0.02, 0.02, 0.01)    # oracle mode: noise added to the true relative pose
+    icp_max_correspondence_distance: float = 0.5  # reject distant scan-point matches (m)
     icp_max_rmse: float = 0.05                  # icp mode: accept the match only if rmse is below this...
     icp_min_inlier_ratio: float = 0.7           # ...and this fraction of points found a partner
     auto_optimize: bool = True                  # run the optimizer after every new loop closure
@@ -58,14 +60,22 @@ class FrontendConfig:
 class SimConfig:
     dt: float = 1.0 / 60.0        # physics step (s)
     seed: int = 0
-    world: str = "rect_room"      # "rect_room" (plain 10 x 6 m), "video_room" (8 x 4.5 m + round obstacle), "office" (12 x 8 m)
+    world: str = "video_room"      # "rect_room" (plain 10 x 6 m), "video_room" (8 x 4.5 m + round obstacle), "office" (12 x 8 m)
     laps: int = 2                 # autopilot loops around the room this many times
     robot: RobotConfig = field(default_factory=RobotConfig)
     odom: OdometryConfig = field(default_factory=OdometryConfig)
     lidar: LidarConfig = field(default_factory=LidarConfig)
     frontend: FrontendConfig = field(default_factory=FrontendConfig)
     # autopilot route: counter-clockwise loop 1 m in from the walls of the rect_room
-    waypoints: list = field(default_factory=lambda: [
+    # automatically change waypoints if its video_room or office
+    #TODO update code to actually use them
+    waypoints_rect: list = field(default_factory=lambda: [
+        (9.0, 1.0), (9.0, 5.0), (1.0, 5.0), (1.0, 1.0),
+    ])
+    waypoints_video: list = field(default_factory=lambda: [
+        (8.0, 1.0), (8.0, 5.0), (1.0, 5.0), (1.0, 1.0),
+    ])
+    waypoints_office: list = field(default_factory=lambda: [
         (9.0, 1.0), (9.0, 5.0), (1.0, 5.0), (1.0, 1.0),
     ])
 

@@ -2,7 +2,7 @@
 
 - a keyframe (node + lidar scan) every keyframe_interval_s seconds of driving, judged by ODOMETRY
 - an odometry edge between consecutive keyframes
-- loop-closure edges from the oracle (ground truth + noise) or from ICP once slam/icp.py works
+- loop-closure edges from the oracle (ground truth + noise) or ICP scan matching
 """
 import numpy as np
 
@@ -89,11 +89,21 @@ class Frontend:
         best = None
         for _, i in cands[:3]:
             init = between(nodes[i].pose, new.pose)
-            try:
-                pose, stats = icp_module.icp(new.scan, nodes[i].scan, init=init)
-            except NotImplementedError:
-                return {"kind": "icp", "accepted": False, "msg": "ICP not implemented yet (slam/icp.py)"}
-            ok = stats["rmse"] < self.cfg.icp_max_rmse and stats["inlier_ratio"] > self.cfg.icp_min_inlier_ratio
+            pose, stats = icp_module.icp(
+                new.scan, nodes[i].scan, init=init,
+                max_correspondence_distance=self.cfg.icp_max_correspondence_distance,
+            )
+            ok = (stats["converged"] and stats["rmse"] < self.cfg.icp_max_rmse
+                  and stats["inlier_ratio"] > self.cfg.icp_min_inlier_ratio)
+            # Temporary tuning output: remove after ICP thresholds are settled.
+            print(
+                f"ICP {i}->{k}: point-plane rmse={stats['point_to_plane_rmse']:.4f} m, "
+                f"nearest rmse={stats['rmse']:.4f} m, "
+                f"inliers={stats['inlier_ratio']:.1%}, "
+                f"correspondences={stats['correspondences']}, "
+                f"iterations={stats['iterations']}, converged={stats['converged']} "
+                f"=> {'ACCEPT' if ok else 'REJECT'}"
+            )
             self.attempts.append({"kind": "icp", "i": i, "j": k, "accepted": bool(ok), "init": init.tolist(),
                                   "result": np.asarray(pose, dtype=float).tolist(),
                                   "truth": between(nodes[i].true_pose, new.true_pose).tolist(),

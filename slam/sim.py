@@ -67,6 +67,7 @@ class Simulation:
         self.keyframe_ranges.append(scan.ranges)
         self.keyframe_true_ranges.append(scan.true_ranges)
         self.keyframe_steps.append(self.tick)
+        # todo send keyframe to icp.py
         result = self.frontend.try_loop_closure(k)
         if result:
             self.events.append(result["msg"])
