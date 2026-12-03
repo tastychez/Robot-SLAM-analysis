@@ -33,12 +33,14 @@ STUCK_FG = (185, 28, 28)
 NODE = (214, 214, 218)
 SCAN_DOT = (150, 152, 160)
 
-LAYERS = [("true", "Real robot", GREEN), ("odom", "Odometry estimate + scan points", GRAY),
+LAYERS = [("true", "Real robot", GREEN), ("odom", "Odometry estimate + its pose graph + scan points", GRAY),
           ("est", "SLAM estimate", BLUE), ("lidar", "Lidar flash", RED), ("trails", "Trails", FAINT),
-          ("graph", "Pose graph", SPRING)]
+          ("graph", "Pose graph at the real poses", SPRING)]
+ODOM_EDGE = (178, 178, 182)        # the odometry pose graph is drawn in gray, under the real one
+ODOM_LOOP = (150, 178, 236)
 SCAN_FLASH_S = 0.5     # how long a lidar scan stays visible after it fires
-# At start: real robot, lidar and pose graph. The odometry estimate and its scan points are
-# still computed and saved; press 2 to show them.
+# At start: real robot, lidar and the pose graph at the real poses. The odometry estimate, its pose
+# graph and its scan points are still computed and saved; press 2 to show them.
 LAYERS_OFF_AT_START = {"odom", "trails"}
 
 
@@ -234,7 +236,8 @@ class Viewer:
 
     # ---------- pose graph and the robot's map ----------
     def _background(self):
-        """Room + every pose's scan dots, baked into one image that only changes when the graph does."""
+        """Room + every pose's scan dots at its odometry pose, baked into one image that only changes
+        when the graph does."""
         g = self.sim.graph
         want = g.version if self.layers["odom"] else None     # scan points go with the odometry layer
         if self.bg_key != want:
@@ -247,28 +250,40 @@ class Viewer:
                 for node in g.nodes:
                     if node.scan is None or node.scan.shape[1] == 0:
                         continue
-                    for x, y in self.view.pts(transform_points(node.pose, node.scan)).astype(int):
+                    for x, y in self.view.pts(transform_points(node.odom_pose, node.scan)).astype(int):
                         gfx.filled_circle(bg, int(x), int(y), r, (*SCAN_DOT, 140))
                 bg.set_clip(None)
                 self.bg = bg
             self.bg_key = want
         return self.bg
 
-    def _graph(self):
+    def _graph(self, which, edge_color, loop_color, dot_color, edge_w=1.6):
+        """Draw the pose graph with every node at its real ("true"), odometry ("odom") or SLAM ("est") pose.
+
+        Same nodes and edges each time, only the positions change. At the real poses the loop closures
+        line up, at the odometry poses they stretch across the drift.
+        """
         g, V = self.sim.graph, self.view
         if not g.nodes:
             return
-        Q = V.pts(g.poses()[:, :2].T)
+        if which == "true":
+            if any(n.true_pose is None for n in g.nodes):
+                return
+            P = np.array([n.true_pose for n in g.nodes])
+        elif which == "odom":
+            P = np.array([n.odom_pose for n in g.nodes])
+        else:
+            P = g.poses()
+        Q = V.pts(P[:, :2].T)
         for e in g.edges:
             if e.kind == "odom":
-                thick_line(self.screen, SPRING, Q[e.i], Q[e.j], self.u(1.6))
+                thick_line(self.screen, edge_color, Q[e.i], Q[e.j], self.u(edge_w))
         for e in g.edges:
             if e.kind != "odom":
-                thick_line(self.screen, LOOP, Q[e.i], Q[e.j], self.u(2))
-        dot = mix(BLUE, WHITE, 0.4) if getattr(self.sim.estimator, "available", False) else SPRING
+                thick_line(self.screen, loop_color, Q[e.i], Q[e.j], self.u(2))
         for q in Q:
             aa_circle(self.screen, WHITE, q, self.u(4.5))
-            aa_circle(self.screen, dot, q, self.u(3.2))
+            aa_circle(self.screen, dot_color, q, self.u(3.2))
 
     # ---------- frame ----------
     def draw(self, status):
@@ -280,8 +295,12 @@ class Viewer:
         if self.layers["trails"]:
             self._trail(V, sim.recorder.true, mix(GREEN, WHITE, 0.35))
             self._trail(V, sim.recorder.odom, mix(GRAY, WHITE, 0.1))
-        if self.layers["graph"]:
-            self._graph()
+        if self.layers["odom"]:          # key 2: the graph the robot thinks it made (gray), under the rest
+            self._graph("odom", ODOM_EDGE, ODOM_LOOP, ODOM_EDGE, 1.3)
+        if self.layers["graph"]:         # key 6: the same graph at the real poses
+            self._graph("true", SPRING, LOOP, SPRING)
+        if self.layers["est"] and getattr(sim.estimator, "available", False):
+            self._graph("est", mix(BLUE, WHITE, 0.45), LOOP, BLUE, 1.3)   # once the optimizer works
         if self.layers["lidar"]:
             self._lidar_flash()
         if self.layers["odom"]:
@@ -373,9 +392,10 @@ class Viewer:
                   ("circle", BLUE, "Estimated pose" + ("" if m["est"] is not None else " (empty for now)")),
                   ("ray", RED, "Lidar scan (90° front)")]
         if L["graph"]:
-            legend += [("node", SPRING, "Pose graph"), ("line", LOOP, "Loop closure")]
+            legend += [("node", SPRING, "Pose graph (real poses)"), ("line", LOOP, "Loop closure")]
         if L["odom"]:
-            legend += [("circle", GRAY, "Odometry estimate"), ("dots", SCAN_DOT, "Lidar points")]
+            legend += [("circle", GRAY, "Odometry estimate"), ("node", ODOM_EDGE, "Pose graph (odometry)"),
+                       ("dots", SCAN_DOT, "Lidar points")]
         if len(legend) > 4:
             ly = y0 + u(34)
         for kind, color, label in legend:
@@ -402,7 +422,7 @@ class Viewer:
             lx += u(24) + self.text(label, lx + u(22), ly, 12.5, MUTED) + u(18)
 
         # keys and the latest event
-        keys = ("Arrows move    P autopilot    Space pause    + − speed    2 odometry estimate + scan points    "
+        keys = ("Arrows move    P autopilot    Space pause    + − speed    2 odometry estimate + its pose graph    "
                 "6 pose graph    L loop closures    R reset    S save")
         self.text(keys, u(24), self.screen.get_height() - u(11), 12, FAINT)
         msgs = list(self.sim.events) + ([st["message"]] if st.get("message") else [])

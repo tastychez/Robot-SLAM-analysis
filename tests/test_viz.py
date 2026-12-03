@@ -22,3 +22,22 @@ def test_viewer_draws_from_first_frame():
         sim.step(1.0, 0.8 if k > 200 else 0.0)
     viewer.layers = {k: False for k in viewer.layers}
     viewer.draw(status)
+
+
+def test_both_pose_graphs_draw():
+    """Key 6 draws the graph at the real poses, key 2 adds it at the odometry poses."""
+    pygame.init()
+    cfg = SimConfig()
+    cfg.frontend.loop_mode = "oracle"
+    sim = Simulation(cfg)
+    viewer = Viewer(sim, pygame.Surface((1320, 720)))
+    status = {"mode": "KEYS", "speed": 1, "paused": False, "message": ""}
+    viewer.layers = {k: True for k in viewer.layers}
+    for k in range(600):
+        sim.step(1.0, 0.6)
+        if k % 50 == 0:
+            viewer.draw(status)
+    assert len(sim.graph.nodes) > 2
+    n = sim.graph.nodes[-1]
+    assert n.true_pose is not None and not (n.true_pose == n.odom_pose).all()
+    viewer.draw(status)

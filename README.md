@@ -51,7 +51,7 @@ python -m pytest                      # tests
 | P | autopilot on/off (pressing an arrow also turns it off) |
 | Space | pause |
 | + / - | sim speed 1x, 2x, 4x, 8x |
-| 1-6 | layers: real robot, odometry estimate + its scan points, SLAM estimate, lidar flash, trails, pose graph. At start: real robot, lidar and pose graph. |
+| 1-6 | layers: real robot, odometry estimate + its pose graph and scan points, SLAM estimate, lidar flash, trails, pose graph at the real poses. At start: real robot, lidar and pose graph. |
 | N | noise on/off |
 | L | loop closures: off, oracle, ICP |
 | O | run the optimizer now |
@@ -63,14 +63,15 @@ python -m pytest                      # tests
 
 One view of a plain 10 x 6 m rectangular room, in the plain white style of the MathWorks Tech Talk "Understanding SLAM Using Pose Graph Optimization". Everything is drawn in the same room.
 
-For now the window starts with the real robot, its lidar and the pose graph, and the estimated pose stays empty until the SLAM code works. The odometry estimate and its scan points are still computed and saved every run. Press 2 to show them and 6 to hide the pose graph.
+For now the window starts with the real robot, its lidar and the pose graph drawn at the real poses, and the estimated pose stays empty until the SLAM code works. The odometry estimate, its own copy of the pose graph and its scan points are still computed and saved every run. Press 2 to show them and 6 to hide the real-pose graph.
 
 - **Green circle** is the real robot.
 - **Gray circle** is where odometry (dead reckoning from the wheel encoders) thinks it is. It drifts because each wheel step has noise and the right wheel reads 0.4% long.
 - **Blue circle** is the SLAM estimate. It appears once `slam/optimizer.py` works.
 - **Lidar.** A 90 degree sensor facing the front of the robot (61 beams, 8 m range). Every 2 seconds of driving the robot drops a new pose and takes one scan from its real position. The scan flashes red and fades out. Change the timing with `keyframe_interval_s` and the field of view with `fov` in `slam/config.py`.
-- **Pose graph.** Small circles are the poses, placed where the robot believes it was. Pink lines are odometry edges (the "rubber bands" in the video). Blue lines are loop closures.
-- **Gray dots** are each pose's lidar scan drawn where the robot believes it took it. That's the robot's map. With odometry alone it slowly slides off the real walls.
+- **Pose graph (key 6).** Small pink circles are the poses, drawn where the robot really was. Pink lines are odometry edges (the "rubber bands" in the video). Blue lines are loop closures.
+- **Odometry pose graph (key 2).** The same nodes and edges in gray, drawn where odometry thinks each pose was. It's what the robot starts from before optimizing. As odometry drifts it slides away from the pink one, and its loop closures stretch across the gap (the tension the optimizer removes). Once `slam/optimizer.py` works, the optimized graph shows up in blue with the SLAM estimate (key 3).
+- **Gray dots** (key 2) are each pose's lidar scan drawn at its odometry pose. That's the robot's map from odometry alone, and it slowly slides off the real walls.
 - **Stuck on a wall.** Drive into a wall and the robot stops, but the wheels keep spinning, so odometry keeps counting. A red banner says so.
 - **Bottom strip.** Poses, loop closures, independent loops (edges - poses + 1) and spanning trees (Kirchhoff's Matrix-Tree theorem on the graph Laplacian).
 - Other layouts: set `world = "video_room"` (8 x 4.5 m with a round obstacle) or `"office"` (12 x 8 m with a corridor) in `slam/config.py`, or add obstacles to `rect_room()` in `slam/world.py`.
