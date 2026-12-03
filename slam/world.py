@@ -1,0 +1,107 @@
+"""The room: walls are line segments, obstacles are circles."""
+from dataclasses import dataclass
+import numpy as np
+
+
+@dataclass
+class World:
+    width: float
+    height: float
+    segments: np.ndarray   # (S, 4): x1, y1, x2, y2
+    circles: np.ndarray    # (C, 3): cx, cy, r
+
+    def raycast(self, origin, angles, max_range):
+        """Distance along each ray (world-frame angles) to the first wall or obstacle.
+
+        Returns (ranges, hit). Rays that hit nothing within max_range get
+        ranges = max_range and hit = False.
+        """
+        ox, oy = float(origin[0]), float(origin[1])
+        angles = np.asarray(angles, dtype=float)
+        dx, dy = np.cos(angles)[:, None], np.sin(angles)[:, None]          # (N, 1)
+        best = np.full(angles.shape, np.inf)
+
+        if len(self.segments):
+            ax, ay = self.segments[:, 0], self.segments[:, 1]
+            ex, ey = self.segments[:, 2] - ax, self.segments[:, 3] - ay    # (S,)
+            wx, wy = ax - ox, ay - oy
+            den = dx * ey - dy * ex                                           # (N, S)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                t = (wx * ey - wy * ex) / den
+                u = (wx * dy - wy * dx) / den
+            ok = (np.abs(den) > 1e-12) & (t > 1e-9) & (u >= 0.0) & (u <= 1.0)
+            best = np.minimum(best, np.where(ok, t, np.inf).min(axis=1))
+
+        if len(self.circles):
+            fx, fy = ox - self.circles[:, 0], oy - self.circles[:, 1]       # (C,)
+            b = dx * fx + dy * fy                                             # (N, C)
+            c = fx * fx + fy * fy - self.circles[:, 2] ** 2
+            disc = b * b - c
+            with np.errstate(invalid="ignore"):
+                t = -b - np.sqrt(disc)
+            ok = (disc >= 0) & (t > 1e-9)
+            best = np.minimum(best, np.where(ok, t, np.inf).min(axis=1))
+
+        hit = best <= max_range
+        return np.where(hit, best, max_range), hit
+
+    def collides(self, xy, radius):
+        """True if a circle of this radius centered at xy overlaps any wall or obstacle."""
+        p = np.asarray(xy, dtype=float)
+        if len(self.segments):
+            a, b = self.segments[:, :2], self.segments[:, 2:]
+            ab = b - a
+            t = np.clip(np.einsum("ij,ij->i", p - a, ab) / np.einsum("ij,ij->i", ab, ab), 0.0, 1.0)
+            closest = a + t[:, None] * ab
+            if np.min(np.linalg.norm(closest - p, axis=1)) < radius:
+                return True
+        if len(self.circles):
+            if np.min(np.linalg.norm(self.circles[:, :2] - p, axis=1) - self.circles[:, 2]) < radius:
+                return True
+        return False
+
+
+def video_room():
+    """8 x 4.5 m rectangular room with one round obstacle near a corner, like the MathWorks Tech Talk."""
+    W, H = 8.0, 4.5
+    segs = [(0, 0, W, 0), (W, 0, W, H), (W, H, 0, H), (0, H, 0, 0)]
+    circles = [(6.9, 1.0, 0.45)]
+    return World(W, H, np.array(segs, dtype=float), np.array(circles, dtype=float))
+
+
+def rect_room():
+    """Plain 10 x 6 m rectangular room. Add obstacles by appending segments or circles here."""
+    W, H = 10.0, 6.0
+    segs = [(0, 0, W, 0), (W, 0, W, H), (W, H, 0, H), (0, H, 0, 0)]
+    return World(W, H, np.array(segs, dtype=float), np.zeros((0, 3)))
+
+
+WORLDS = {}
+
+
+def make_world(name):
+    return WORLDS[name]()
+
+
+def default_world():
+    return rect_room()
+
+
+def office_world():
+    """12 x 8 m room with a round pillar, a box, and a partition wall.
+
+    The partition makes a 2.6 m wide corridor along the bottom wall, which is a
+    good place to test ICP on long, featureless walls later.
+    """
+    W, H = 12.0, 8.0
+    segs = [
+        (0, 0, W, 0), (W, 0, W, H), (W, H, 0, H), (0, H, 0, 0),      # outer walls
+        (3.0, 2.6, 9.0, 2.6),                                          # partition wall
+        (5.0, 4.6, 6.2, 4.6), (6.2, 4.6, 6.2, 5.6),                    # box
+        (6.2, 5.6, 5.0, 5.6), (5.0, 5.6, 5.0, 4.6),
+    ]
+    circles = [(10.3, 6.4, 0.7)]                                       # pillar in the corner
+    return World(W, H, np.array(segs, dtype=float), np.array(circles, dtype=float))
+
+
+WORLDS.update({"rect_room": rect_room, "video_room": video_room, "office": office_world})
