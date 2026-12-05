@@ -1,0 +1,110 @@
+"""Front end: turns the sensor stream into pose graph nodes and edges.
+
+- a keyframe (node + lidar scan) every keyframe_interval_s seconds of driving, judged by ODOMETRY
+- an odometry edge between consecutive keyframes
+- loop-closure edges from the oracle (ground truth + noise) or from ICP once slam/icp.py works
+"""
+import numpy as np
+
+from .geometry import compose, between, wrap_angle
+from . import icp as icp_module
+
+
+class Frontend:
+    def __init__(self, cfg, graph, rng):
+        self.cfg = cfg
+        self.graph = graph
+        self.rng = rng
+        self.since_keyframe = np.zeros(3)   # odometry motion since the last keyframe
+        self.time_since_keyframe = 0.0
+        self.last_result = None             # last loop-closure attempt (for the HUD)
+        self.attempts = []                  # every loop-closure attempt, saved with the run (for tuning ICP)
+
+    def on_odometry(self, increment, dt):
+        self.since_keyframe = compose(self.since_keyframe, increment)
+        self.time_since_keyframe += dt
+
+    def keyframe_due(self):
+        if self.time_since_keyframe < self.cfg.keyframe_interval_s:
+            return False
+        s = self.since_keyframe
+        return np.hypot(s[0], s[1]) >= self.cfg.keyframe_min_move or abs(s[2]) >= self.cfg.keyframe_min_turn
+
+    def add_keyframe(self, odom_pose, scan_points, true_pose, stamp):
+        """Add a node. Its initial guess chains odometry from the previous node's CURRENT estimate."""
+        g = self.graph
+        if g.nodes:
+            prev = g.nodes[-1]
+            z = between(prev.odom_pose, odom_pose)
+            k = g.add_node(compose(prev.pose, z), odom_pose, true_pose, scan_points, stamp)
+            g.add_edge(k - 1, k, z, self.cfg.odom_info, "odom")
+        else:
+            k = g.add_node(odom_pose, odom_pose, true_pose, scan_points, stamp)
+        self.since_keyframe = np.zeros(3)
+        self.time_since_keyframe = 0.0
+        return k
+
+    # ---------- loop closures ----------
+    def try_loop_closure(self, k):
+        mode = self.cfg.loop_mode
+        if mode == "off" or k < self.cfg.loop_min_gap:
+            return None
+        result = self._oracle(k) if mode == "oracle" else self._icp(k)
+        self.last_result = result
+        return result
+
+    def _oracle(self, k):
+        """Pretend loop closure: 'recognize' a place using ground truth, add a slightly noisy edge.
+
+        Only for testing the graph and optimizer before ICP works. Real SLAM can't do this.
+        """
+        nodes = self.graph.nodes
+        new = nodes[k]
+        best = None
+        for i in range(k - self.cfg.loop_min_gap + 1):
+            d = float(np.hypot(*(nodes[i].true_pose[:2] - new.true_pose[:2])))
+            if d < self.cfg.oracle_max_dist and (best is None or d < best[0]):
+                best = (d, i)
+        if best is None:
+            return None
+        i = best[1]
+        z = between(nodes[i].true_pose, new.true_pose) + self.rng.normal(0.0, self.cfg.oracle_noise)
+        z[2] = float(wrap_angle(z[2]))
+        self.graph.add_edge(i, k, z, self.cfg.loop_info, "oracle")
+        self.attempts.append({"kind": "oracle", "i": i, "j": k, "accepted": True, "z": z.tolist()})
+        return {"kind": "oracle", "accepted": True, "i": i, "j": k, "msg": f"oracle loop closure {i} -> {k}"}
+
+    def _icp(self, k):
+        """Real loop closure: search near the current ESTIMATE, align scans with ICP, accept good matches."""
+        nodes = self.graph.nodes
+        new = nodes[k]
+        cands = []
+        for i in range(k - self.cfg.loop_min_gap + 1):
+            d = float(np.hypot(*(nodes[i].pose[:2] - new.pose[:2])))
+            if d < self.cfg.loop_search_radius:
+                cands.append((d, i))
+        if not cands:
+            return None
+        cands.sort()
+        best = None
+        for _, i in cands[:3]:
+            init = between(nodes[i].pose, new.pose)
+            try:
+                pose, stats = icp_module.icp(new.scan, nodes[i].scan, init=init)
+            except NotImplementedError:
+                return {"kind": "icp", "accepted": False, "msg": "ICP not implemented yet (slam/icp.py)"}
+            ok = stats["rmse"] < self.cfg.icp_max_rmse and stats["inlier_ratio"] > self.cfg.icp_min_inlier_ratio
+            self.attempts.append({"kind": "icp", "i": i, "j": k, "accepted": bool(ok), "init": init.tolist(),
+                                  "result": np.asarray(pose, dtype=float).tolist(),
+                                  "truth": between(nodes[i].true_pose, new.true_pose).tolist(),
+                                  "rmse": float(stats.get("rmse", np.nan)),
+                                  "inlier_ratio": float(stats.get("inlier_ratio", np.nan)),
+                                  "iterations": int(stats.get("iterations", -1))})
+            if ok and (best is None or stats["rmse"] < best[2]["rmse"]):
+                best = (i, pose, stats)
+        if best is None:
+            return {"kind": "icp", "accepted": False, "msg": f"ICP: no good match for node {k}"}
+        i, pose, stats = best
+        self.graph.add_edge(i, k, pose, self.cfg.loop_info, "loop")
+        return {"kind": "icp", "accepted": True, "i": i, "j": k, "stats": stats,
+                "msg": f"ICP loop closure {i} -> {k} (rmse {stats['rmse']:.3f} m)"}

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+.ipynb_checkpoints/
+# every run is saved to runs/ automatically; only the shared example run is committed
+runs/*
+!runs/sample/

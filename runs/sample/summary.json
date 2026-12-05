@@ -1,0 +1,54 @@
+{
+  "created": "2026-12-03T00:40:51",
+  "mode": "autopilot",
+  "seed": 0,
+  "world": "rect_room",
+  "loop_mode": "oracle",
+  "noise": true,
+  "git_commit": "f1a5c8e",
+  "duration_s": 53.15,
+  "steps": 3189,
+  "distance_m": 46.819,
+  "time_stuck_s": 0.0,
+  "graph": {
+    "poses": 27,
+    "edges_by_kind": {
+      "odom": 26,
+      "oracle": 14
+    },
+    "independent_loops": 14,
+    "spanning_trees_log10": 8.2236,
+    "spanning_trees": "167,341,037"
+  },
+  "graph_with_oracle_loops": {
+    "loop_edges": 14,
+    "independent_loops": 14,
+    "spanning_trees_log10": 8.2236,
+    "spanning_trees": "167,341,037"
+  },
+  "odometry_error_every_step": {
+    "rmse_position_m": 1.389897679487477,
+    "mean_position_m": 1.1264035140443438,
+    "max_position_m": 2.959813840183357,
+    "final_position_m": 2.959813840183357,
+    "rmse_heading_deg": 22.84721934929954,
+    "max_heading_deg": 44.017310715220574,
+    "final_heading_deg": 40.94541356285223,
+    "count": 3189
+  },
+  "odometry_error_at_poses": {
+    "rmse_position_m": 1.392870482449714,
+    "mean_position_m": 1.1157773012872978,
+    "max_position_m": 2.8320997978427713,
+    "final_position_m": 2.7621933713705564,
+    "rmse_heading_deg": 22.904070173105833,
+    "max_heading_deg": 43.15103858830867,
+    "final_heading_deg": 43.15103858830867,
+    "count": 27
+  },
+  "slam_error_every_step": null,
+  "slam_error_at_poses": null,
+  "loop_closure_attempts": 14,
+  "loop_closures_accepted": 14,
+  "optimizer_runs": []
+}
