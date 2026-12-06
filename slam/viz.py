@@ -390,7 +390,7 @@ class Viewer:
         row_x, lx, ly = x, x, y0 + u(46)
         legend = [("circle", GREEN, "Real robot"),
                   ("circle", BLUE, "Estimated pose" + ("" if m["est"] is not None else " (empty for now)")),
-                  ("ray", RED, "Lidar scan (90° front)")]
+                  ("ray", RED, self._lidar_label())]
         if L["graph"]:
             legend += [("node", SPRING, "Pose graph (real poses)"), ("line", LOOP, "Loop closure")]
         if L["odom"]:
@@ -428,6 +428,10 @@ class Viewer:
         msgs = list(self.sim.events) + ([st["message"]] if st.get("message") else [])
         if msgs:
             self.text(msgs[-1], W - u(24), self.screen.get_height() - u(11), 12, MUTED, "regular", "right")
+
+    def _lidar_label(self):
+        deg = round(math.degrees(self.sim.cfg.lidar.fov))
+        return "Lidar scan (360°)" if deg >= 360 else f"Lidar scan ({deg}° front)"
 
     def _tree_count(self, x, y, log10_count):
         if log10_count == -math.inf:

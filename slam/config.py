@@ -14,7 +14,7 @@ class RobotConfig:
     wheel_base: float = 0.35      # distance between the two wheels (m)
     max_speed: float = 1.0        # forward speed cap (m/s)
     max_turn: float = 3.0         # turn rate cap (rad/s)
-    start_pose: tuple = (1.0, 1.0, 0.0)
+    start_pose: tuple = (1.5, 1.5, 0.0)
 
 
 @dataclass
@@ -28,8 +28,8 @@ class OdometryConfig:
 @dataclass
 class LidarConfig:
     noise: bool = True
-    num_beams: int = 61           # one beam every 1.5 degrees
-    fov: float = math.radians(90) # looks 45 degrees left and right of straight ahead
+    num_beams: int = 180          # one beam every 2 degrees
+    fov: float = math.radians(360) # sees all the way around (math.radians(90) + 61 beams = front only)
     max_range: float = 8.0        # beams that hit nothing within this are invalid
     range_noise: float = 0.02     # Gaussian std on each range reading (m)
     dropout_prob: float = 0.01    # chance a beam returns nothing
@@ -58,15 +58,15 @@ class FrontendConfig:
 class SimConfig:
     dt: float = 1.0 / 60.0        # physics step (s)
     seed: int = 0
-    world: str = "rect_room"      # "rect_room" (plain 10 x 6 m), "video_room" (8 x 4.5 m + round obstacle), "office" (12 x 8 m)
+    world: str = "rect_room"      # "rect_room" (10 x 6 m, a shape in each corner), "video_room" (8 x 4.5 m + round obstacle), "office" (12 x 8 m)
     laps: int = 2                 # autopilot loops around the room this many times
     robot: RobotConfig = field(default_factory=RobotConfig)
     odom: OdometryConfig = field(default_factory=OdometryConfig)
     lidar: LidarConfig = field(default_factory=LidarConfig)
     frontend: FrontendConfig = field(default_factory=FrontendConfig)
-    # autopilot route: counter-clockwise loop 1 m in from the walls of the rect_room
+    # autopilot route: counter-clockwise loop 1.5 m in from the walls of the rect_room (clears the corner shapes)
     waypoints: list = field(default_factory=lambda: [
-        (9.0, 1.0), (9.0, 5.0), (1.0, 5.0), (1.0, 1.0),
+        (8.5, 1.5), (8.5, 4.5), (1.5, 4.5), (1.5, 1.5),
     ])
 
     def to_dict(self):

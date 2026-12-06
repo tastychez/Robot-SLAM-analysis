@@ -1,54 +1,54 @@
 {
-  "created": "2026-12-03T00:40:51",
+  "created": "2026-12-03T09:52:35",
   "mode": "autopilot",
   "seed": 0,
   "world": "rect_room",
   "loop_mode": "oracle",
   "noise": true,
-  "git_commit": "f1a5c8e",
-  "duration_s": 53.15,
-  "steps": 3189,
-  "distance_m": 46.819,
+  "git_commit": "dfa9870",
+  "duration_s": 45.233,
+  "steps": 2714,
+  "distance_m": 38.864,
   "time_stuck_s": 0.0,
   "graph": {
-    "poses": 27,
+    "poses": 23,
     "edges_by_kind": {
-      "odom": 26,
-      "oracle": 14
+      "odom": 22,
+      "oracle": 12
     },
-    "independent_loops": 14,
-    "spanning_trees_log10": 8.2236,
-    "spanning_trees": "167,341,037"
+    "independent_loops": 12,
+    "spanning_trees_log10": 7.0049,
+    "spanning_trees": "10,113,815"
   },
   "graph_with_oracle_loops": {
-    "loop_edges": 14,
-    "independent_loops": 14,
-    "spanning_trees_log10": 8.2236,
-    "spanning_trees": "167,341,037"
+    "loop_edges": 12,
+    "independent_loops": 12,
+    "spanning_trees_log10": 7.0049,
+    "spanning_trees": "10,113,815"
   },
   "odometry_error_every_step": {
-    "rmse_position_m": 1.389897679487477,
-    "mean_position_m": 1.1264035140443438,
-    "max_position_m": 2.959813840183357,
-    "final_position_m": 2.959813840183357,
-    "rmse_heading_deg": 22.84721934929954,
-    "max_heading_deg": 44.017310715220574,
-    "final_heading_deg": 40.94541356285223,
-    "count": 3189
+    "rmse_position_m": 0.9971540657723376,
+    "mean_position_m": 0.8270574993062738,
+    "max_position_m": 1.818720154088759,
+    "final_position_m": 1.7824243662026757,
+    "rmse_heading_deg": 18.20427698226986,
+    "max_heading_deg": 32.92319862336008,
+    "final_heading_deg": 29.12920937502617,
+    "count": 2714
   },
   "odometry_error_at_poses": {
-    "rmse_position_m": 1.392870482449714,
-    "mean_position_m": 1.1157773012872978,
-    "max_position_m": 2.8320997978427713,
-    "final_position_m": 2.7621933713705564,
-    "rmse_heading_deg": 22.904070173105833,
-    "max_heading_deg": 43.15103858830867,
-    "final_heading_deg": 43.15103858830867,
-    "count": 27
+    "rmse_position_m": 0.9876175872240169,
+    "mean_position_m": 0.8067825181671111,
+    "max_position_m": 1.7904084705272159,
+    "final_position_m": 1.6594414162545483,
+    "rmse_heading_deg": 18.107651760678156,
+    "max_heading_deg": 31.683209622016555,
+    "final_heading_deg": 31.334336909611242,
+    "count": 23
   },
   "slam_error_every_step": null,
   "slam_error_at_poses": null,
-  "loop_closure_attempts": 14,
-  "loop_closures_accepted": 14,
+  "loop_closure_attempts": 12,
+  "loop_closures_accepted": 12,
   "optimizer_runs": []
 }

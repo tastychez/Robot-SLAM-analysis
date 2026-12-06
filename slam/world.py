@@ -69,11 +69,29 @@ def video_room():
     return World(W, H, np.array(segs, dtype=float), np.array(circles, dtype=float))
 
 
+def polygon(*corners):
+    """Closed shape as wall segments, corners in order."""
+    return [(*corners[k], *corners[(k + 1) % len(corners)]) for k in range(len(corners))]
+
+
 def rect_room():
-    """Plain 10 x 6 m rectangular room. Add obstacles by appending segments or circles here."""
+    """10 x 6 m rectangular room with a different shape in each corner.
+
+    A plain rectangle looks the same from opposite corners (turn it 180 degrees and nothing
+    changes), so a scan alone can't tell those corners apart. A circle, square, triangle and
+    plus sign break that symmetry, which gives the lidar something to recognize when the robot
+    comes back. Each shape sits 0.25 m off the walls, too tight for the robot to squeeze behind.
+    """
     W, H = 10.0, 6.0
     segs = [(0, 0, W, 0), (W, 0, W, H), (W, H, 0, H), (0, H, 0, 0)]
-    return World(W, H, np.array(segs, dtype=float), np.zeros((0, 3)))
+    segs += polygon((9.05, 0.25), (9.75, 0.25), (9.75, 0.95), (9.05, 0.95))       # square, bottom right
+    segs += polygon((9.0, 5.75), (9.75, 5.75), (9.75, 5.0))                          # triangle, top right
+    a, b, cx, cy = 0.40, 0.13, 0.65, 5.35                                            # plus sign, top left
+    segs += polygon((cx - b, cy + a), (cx + b, cy + a), (cx + b, cy + b), (cx + a, cy + b),
+                    (cx + a, cy - b), (cx + b, cy - b), (cx + b, cy - a), (cx - b, cy - a),
+                    (cx - b, cy - b), (cx - a, cy - b), (cx - a, cy + b), (cx - b, cy + b))
+    circles = [(0.6, 0.6, 0.35)]                                                     # circle, bottom left
+    return World(W, H, np.array(segs, dtype=float), np.array(circles, dtype=float))
 
 
 WORLDS = {}
