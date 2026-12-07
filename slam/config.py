@@ -14,7 +14,7 @@ class RobotConfig:
     wheel_base: float = 0.35      # distance between the two wheels (m)
     max_speed: float = 1.0        # forward speed cap (m/s)
     max_turn: float = 3.0         # turn rate cap (rad/s)
-    start_pose: tuple = (1.0, 1.0, 0.0)
+    start_pose: tuple = (1.5, 1.5, 0.0)
 
 
 @dataclass
@@ -28,8 +28,8 @@ class OdometryConfig:
 @dataclass
 class LidarConfig:
     noise: bool = True
-    num_beams: int = 61           # one beam every 1.5 degrees
-    fov: float = math.radians(90) # looks 45 degrees left and right of straight ahead
+    num_beams: int = 180          # one beam every 2 degrees
+    fov: float = math.radians(360) # sees all the way around (math.radians(90) + 61 beams = front only)
     max_range: float = 8.0        # beams that hit nothing within this are invalid
     range_noise: float = 0.02     # Gaussian std on each range reading (m)
     dropout_prob: float = 0.01    # chance a beam returns nothing
@@ -49,8 +49,11 @@ class FrontendConfig:
     loop_search_radius: float = 1.5             # icp mode: candidates within this distance of the current estimate
     oracle_max_dist: float = 1.2                # oracle mode: true distance needed to "recognize" a place
     oracle_noise: tuple = (0.02, 0.02, 0.01)    # oracle mode: noise added to the true relative pose
-    icp_max_rmse: float = 0.05                  # icp mode: accept the match only if rmse is below this...
-    icp_min_inlier_ratio: float = 0.7           # ...and this fraction of points found a partner
+    icp_max_correspondence_distance: float = 0.5  # reject distant scan-point matches (m)
+    icp_tolerance: float = 1e-4                 # icp mode: ICP has converged when an update is smaller than this
+    icp_max_plane_rmse: float = 0.08            # icp mode: accept only converged matches whose point-to-plane fit is below this (m)...
+    icp_min_inlier_ratio: float = 0.5           # ...and where this fraction of points found a partner within 0.1 m
+    icp_verbose: bool = False                   # icp mode: print every attempt (for tuning)
     auto_optimize: bool = True                  # run the optimizer after every new loop closure
 
 
@@ -58,16 +61,20 @@ class FrontendConfig:
 class SimConfig:
     dt: float = 1.0 / 60.0        # physics step (s)
     seed: int = 0
-    world: str = "rect_room"      # "rect_room" (plain 10 x 6 m), "video_room" (8 x 4.5 m + round obstacle), "office" (12 x 8 m)
+    world: str = "rect_room"      # "rect_room" (10 x 6 m, a shape in each corner), "video_room" (8 x 4.5 m + round obstacle), "office" (12 x 8 m)
     laps: int = 2                 # autopilot loops around the room this many times
     robot: RobotConfig = field(default_factory=RobotConfig)
     odom: OdometryConfig = field(default_factory=OdometryConfig)
     lidar: LidarConfig = field(default_factory=LidarConfig)
     frontend: FrontendConfig = field(default_factory=FrontendConfig)
-    # autopilot route: counter-clockwise loop 1 m in from the walls of the rect_room
-    waypoints: list = field(default_factory=lambda: [
-        (9.0, 1.0), (9.0, 5.0), (1.0, 5.0), (1.0, 1.0),
-    ])
+    # autopilot route as (x, y) waypoints. None = the room's own loop (ROUTES in slam/world.py),
+    # so switching `world` also switches the route
+    waypoints: list = None
+
+    def route(self):
+        """The autopilot's waypoints: `waypoints` if set, otherwise the room's default loop."""
+        from .world import default_route
+        return [tuple(p) for p in self.waypoints] if self.waypoints else default_route(self.world)
 
     def to_dict(self):
         return asdict(self)
@@ -89,6 +96,6 @@ class SimConfig:
         for key, sub in parts.items():
             if key in d:
                 d[key] = sub(**{k: tuple(v) if isinstance(v, list) else v for k, v in build(sub, d[key]).items()})
-        if "waypoints" in d:
+        if d.get("waypoints"):
             d["waypoints"] = [tuple(p) for p in d["waypoints"]]
         return cls(**d)

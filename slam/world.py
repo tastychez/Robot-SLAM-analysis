@@ -69,11 +69,29 @@ def video_room():
     return World(W, H, np.array(segs, dtype=float), np.array(circles, dtype=float))
 
 
+def polygon(*corners):
+    """Closed shape as wall segments, corners in order."""
+    return [(*corners[k], *corners[(k + 1) % len(corners)]) for k in range(len(corners))]
+
+
 def rect_room():
-    """Plain 10 x 6 m rectangular room. Add obstacles by appending segments or circles here."""
+    """10 x 6 m rectangular room with a different shape in each corner.
+
+    A plain rectangle looks the same from opposite corners (turn it 180 degrees and nothing
+    changes), so a scan alone can't tell those corners apart. A circle, square, triangle and
+    plus sign break that symmetry, which gives the lidar something to recognize when the robot
+    comes back. Each shape sits 0.25 m off the walls, too tight for the robot to squeeze behind.
+    """
     W, H = 10.0, 6.0
     segs = [(0, 0, W, 0), (W, 0, W, H), (W, H, 0, H), (0, H, 0, 0)]
-    return World(W, H, np.array(segs, dtype=float), np.zeros((0, 3)))
+    segs += polygon((9.05, 0.25), (9.75, 0.25), (9.75, 0.95), (9.05, 0.95))       # square, bottom right
+    segs += polygon((9.0, 5.75), (9.75, 5.75), (9.75, 5.0))                          # triangle, top right
+    a, b, cx, cy = 0.40, 0.13, 0.65, 5.35                                            # plus sign, top left
+    segs += polygon((cx - b, cy + a), (cx + b, cy + a), (cx + b, cy + b), (cx + a, cy + b),
+                    (cx + a, cy - b), (cx + b, cy - b), (cx + b, cy - a), (cx - b, cy - a),
+                    (cx - b, cy - b), (cx - a, cy - b), (cx - a, cy + b), (cx - b, cy + b))
+    circles = [(0.6, 0.6, 0.35)]                                                     # circle, bottom left
+    return World(W, H, np.array(segs, dtype=float), np.array(circles, dtype=float))
 
 
 WORLDS = {}
@@ -105,3 +123,15 @@ def office_world():
 
 
 WORLDS.update({"rect_room": rect_room, "video_room": video_room, "office": office_world})
+
+# Autopilot loops (counter-clockwise), one per room, each clear of every wall and obstacle in it.
+ROUTES = {
+    "rect_room": [(8.5, 1.5), (8.5, 4.5), (1.5, 4.5), (1.5, 1.5)],     # 1.5 m in, clear of the corner shapes
+    "video_room": [(6.0, 1.2), (6.0, 3.3), (1.2, 3.3), (1.2, 1.2)],    # inside the 8 x 4.5 m room, past the round obstacle
+    "office": [(10.5, 1.3), (10.5, 4.0), (1.5, 4.0), (1.5, 1.3)],     # around the partition wall, under the box
+}
+
+
+def default_route(name):
+    """The autopilot loop for a room, as a list of (x, y) waypoints."""
+    return list(ROUTES[name])

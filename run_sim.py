@@ -25,7 +25,8 @@ def parse_args():
     p.add_argument("--mode", choices=["keys", "path"], default="keys")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--replay", help="a saved run folder (or its replay.json) to replay exactly")
-    p.add_argument("--loops", choices=["off", "oracle", "icp"], default="off", help="loop-closure mode at start")
+    p.add_argument("--loops", choices=["off", "oracle", "icp"], default=None,
+                   help="loop-closure mode at start (default off, or the replayed run's own mode)")
     p.add_argument("--no-noise", action="store_true")
     p.add_argument("--headless", action="store_true", help="no window, just simulate")
     p.add_argument("--seconds", type=float, default=120.0, help="headless: how long to simulate")
@@ -37,13 +38,14 @@ def parse_args():
 
 
 def make_sim(args, replay=None):
-    # a replay restores the saved settings so the run comes out identical (unless --seed overrides)
+    # a replay restores the saved settings so the run comes out identical (unless --seed or --loops overrides)
     cfg = SimConfig.from_dict(replay["config"]) if replay and "config" in replay else SimConfig()
     if args.seed is not None:
         cfg.seed = args.seed
     elif replay:
         cfg.seed = replay["seed"]
-    cfg.frontend.loop_mode = args.loops
+    if args.loops is not None:
+        cfg.frontend.loop_mode = args.loops
     sim = Simulation(cfg)
     if args.no_noise:
         sim.set_noise(False)
@@ -59,17 +61,23 @@ class Driver:
         self.i = 0
         self.keys = KeyboardController(sim.cfg.robot)
         self.autopilot = None
+        self.used = set()          # what actually drove this run (names its save folder)
         if args.mode == "path" and not replay:
             self.start_autopilot()
 
     def start_autopilot(self):
-        self.autopilot = WaypointController(self.sim.cfg.waypoints, self.sim.cfg.robot, laps=self.sim.cfg.laps)
+        self.autopilot = WaypointController(self.sim.cfg.route(), self.sim.cfg.robot, laps=self.sim.cfg.laps)
 
     @property
     def label(self):
         if self.replay is not None:
             return "REPLAY"
         return "AUTOPILOT" if self.autopilot else "KEYS"
+
+    @property
+    def run_name(self):
+        """'autopilot', 'keys', 'autopilot-keys' or 'replay': what drove the run, not just what drives now."""
+        return "-".join(sorted(self.used)) or self.label.lower()
 
     @property
     def finished(self):
@@ -79,11 +87,15 @@ class Driver:
 
     def command(self, arrows=None):
         if self.replay is not None:
+            self.used.add("replay")
             v, w = self.replay[self.i] if self.i < len(self.replay) else (0.0, 0.0)
             self.i += 1
             return v, w
         if self.autopilot:
+            self.used.add("autopilot")
             return self.autopilot.command(self.sim.robot.pose)
+        if arrows and any(arrows.values()):
+            self.used.add("keys")
         return self.keys.command(self.sim.robot.pose, **(arrows or {}))
 
 
@@ -132,7 +144,7 @@ def run_headless(args, size):
     print(f"(ran in {time.time() - t0:.1f} s wall time)")
     status = {"mode": driver.label, "speed": 1, "paused": False, "message": ""}
     if not args.no_save:
-        folder = save_run(sim, args.save or new_run_dir(mode=driver.label.lower()), driver.label.lower())
+        folder = save_run(sim, args.save or new_run_dir(mode=driver.run_name), driver.run_name)
         screenshot(sim, os.path.join(folder, "final.png"), size, status)
         print(f"saved run -> {folder}")
     if args.screenshot:
@@ -163,8 +175,8 @@ def run_gui(args, size):
             if args.save and not state["save_arg_used"]:
                 state["dir"], state["save_arg_used"] = args.save, True
             else:
-                state["dir"] = new_run_dir(mode=driver.label.lower())
-        folder = save_run(sim, state["dir"], driver.label.lower())
+                state["dir"] = new_run_dir(mode=driver.run_name)
+        folder = save_run(sim, state["dir"], driver.run_name)
         pygame.image.save(window.screen, os.path.join(folder, "final.png"))
         print(f"saved run ({why}) -> {folder}")
         return folder

@@ -17,7 +17,7 @@ from slam.sim import Simulation
 def saved(tmp_path_factory):
     cfg = SimConfig(seed=5)
     sim = Simulation(cfg)
-    auto = WaypointController(cfg.waypoints, cfg.robot, laps=2)
+    auto = WaypointController(cfg.route(), cfg.robot, laps=2)
     while not auto.done and sim.t < 120:
         sim.step(*auto.command(sim.robot.pose))
     root = tmp_path_factory.mktemp("runs")
@@ -72,7 +72,11 @@ def test_icp_pairs_carry_the_true_answer(saved):
         out = []
         for p in P.T:
             t = np.clip(np.einsum("ij,ij->i", p - a, b - a) / np.einsum("ij,ij->i", b - a, b - a), 0, 1)
-            out.append(np.min(np.linalg.norm(a + t[:, None] * (b - a) - p, axis=1)))
+            d = np.min(np.linalg.norm(a + t[:, None] * (b - a) - p, axis=1))
+            if len(run.world_circles):       # round obstacles count as walls too
+                c = run.world_circles
+                d = min(d, np.min(np.abs(np.linalg.norm(c[:, :2] - p, axis=1) - c[:, 2])))
+            out.append(d)
         return np.array(out)
 
     # noise-free scans moved by the saved TRUE answer land exactly on the real walls (frames are consistent)

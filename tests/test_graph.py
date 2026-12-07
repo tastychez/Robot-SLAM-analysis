@@ -60,7 +60,7 @@ def test_oracle_loop_closures_add_cycles():
     cfg = SimConfig(seed=3)
     cfg.frontend.loop_mode = "oracle"
     sim = Simulation(cfg)
-    auto = WaypointController(cfg.waypoints, cfg.robot, laps=2)
+    auto = WaypointController(cfg.route(), cfg.robot, laps=2)
     while not auto.done and sim.t < 200:
         sim.step(*auto.command(sim.robot.pose))
     m = sim.metrics()
