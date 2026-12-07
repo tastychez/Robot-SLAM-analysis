@@ -74,7 +74,7 @@ For now the window starts with the real robot, its lidar and the pose graph draw
 - **Odometry pose graph (key 2).** The same nodes and edges in gray, drawn where odometry thinks each pose was. It's what the robot starts from before optimizing. As odometry drifts it slides away from the pink one, and its loop closures stretch across the gap (the tension the optimizer removes). Once `slam/optimizer.py` works, the optimized graph shows up in blue with the SLAM estimate (key 3).
 - **Gray dots** (key 2) are each pose's lidar scan drawn at its odometry pose. That's the robot's map from odometry alone, and it slowly slides off the real walls.
 - **Stuck on a wall.** Drive into a wall and the robot stops, but the wheels keep spinning, so odometry keeps counting. A red banner says so.
-- **Bottom strip.** Poses, loop closures, independent loops (edges - poses + 1) and spanning trees (Kirchhoff's Matrix-Tree theorem on the graph Laplacian).
+- **Bottom strip.** Poses, loop closures, independent loops (edges - poses + 1) and spanning trees (Kirchhoff's Matrix-Tree theorem on the graph Laplacian). **Certainty gained** is how much more certain the map can be than with odometry alone (the rise in log det of the Fisher information, at the true poses). **Tree prediction** is the same rise predicted from spanning trees alone (2 tau_p + tau_theta). Both start at 0 and climb together with every loop closure. See `experiments/README.md` for the full experiment.
 - Other layouts: set `world = "video_room"` (8 x 4.5 m with a round obstacle) or `"office"` (12 x 8 m with a corridor) in `slam/config.py`, or add obstacles to `rect_room()` in `slam/world.py` (`polygon(...)` turns a list of corners into walls).
 
 ## Code map

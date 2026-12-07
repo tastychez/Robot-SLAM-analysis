@@ -13,6 +13,7 @@ import pygame.freetype as ft
 import pygame.gfxdraw as gfx
 
 from .geometry import transform_points
+from . import information
 
 # ---------- palette (light) ----------
 WHITE = (255, 255, 255)
@@ -156,6 +157,7 @@ class Viewer:
         self.info_y = top + ph
         self.static = self._render_static()
         self.bg, self.bg_key = self.static, None
+        self._cert, self._cert_key = None, None
 
     # ---------- text ----------
     def text(self, s, x, y, size=14, color=INK, face="regular", align="left", surf=None):
@@ -372,10 +374,14 @@ class Viewer:
         # graph numbers show with the pose graph (key 6), drift with the odometry estimate (key 2)
         tiles = []
         if L["graph"]:
-            tiles += [("Poses", f"{m['nodes']}", u(96)), ("Loop closures", f"{m['loop_edges']}", u(128)),
-                      ("Spanning trees", None, u(190))]
+            tiles += [("Poses", f"{m['nodes']}", u(78)), ("Loop closures", f"{m['loop_edges']}", u(118)),
+                      ("Spanning trees", None, u(172))]
+            cert = self._certainty()
+            if cert is not None:   # gain over odometry only: the real certainty and what spanning trees predict
+                tiles += [("Certainty gained", f"+{max(0.0, cert[0]):.1f}", u(132)),
+                          ("Tree prediction", f"+{max(0.0, cert[1]):.1f}", u(124))]
         if L["odom"]:
-            tiles.append(("Odometry drift", f"{m['odom_pos_err']:.2f} m", u(150)))
+            tiles.append(("Odometry drift", f"{m['odom_pos_err']:.2f} m", u(124)))
         if tiles:
             for label, value, w in tiles:
                 self.text(label, x, y0 + u(28), 12.5, MUTED)
@@ -386,22 +392,31 @@ class Viewer:
                 x += w
             x += u(30)
 
-        # legend of what's on screen (wraps to a second row if it runs out of room)
-        row_x, lx, ly = x, x, y0 + u(46)
+        # legend of what's on screen: wraps into rows, and the rows are centered in the strip
         legend = [("circle", GREEN, "Real robot"),
-                  ("circle", BLUE, "Estimated pose" + ("" if m["est"] is not None else " (empty for now)")),
+                  ("circle", BLUE, "Estimated pose" + ("" if m["est"] is not None else " (empty)")),
                   ("ray", RED, self._lidar_label())]
         if L["graph"]:
             legend += [("node", SPRING, "Pose graph (real poses)"), ("line", LOOP, "Loop closure")]
         if L["odom"]:
             legend += [("circle", GRAY, "Odometry estimate"), ("node", ODOM_EDGE, "Pose graph (odometry)"),
                        ("dots", SCAN_DOT, "Lidar points")]
-        if len(legend) > 4:
-            ly = y0 + u(34)
-        for kind, color, label in legend:
-            item_w = u(22) + self._text_img(label, 12.5, MUTED, "regular")[1].width
-            if lx + item_w > W - u(24) and lx > row_x:
-                lx, ly = row_x, ly + u(26)
+        rows, lx = [[]], x
+        for item in legend:
+            w = u(42) + self._text_img(item[2], 12.5, MUTED, "regular")[1].width
+            if lx + w - u(18) > W - u(24) and rows[-1]:
+                rows.append([])
+                lx = x
+            rows[-1].append(item)
+            lx += w
+        step = u(24) if len(rows) <= 2 else u(21)
+        ly0 = y0 + u(46) - (len(rows) - 1) * step / 2
+        placed = [(item, r) for r, row in enumerate(rows) for item in row]
+        lx, last_row = x, 0
+        for (kind, color, label), r in placed:
+            if r != last_row:
+                lx, last_row = x, r
+            ly = ly0 + r * step
             mid = (lx + u(7), ly - u(4))
             if kind == "circle":
                 aa_circle(self.screen, INK, mid, u(6.5))
@@ -428,6 +443,27 @@ class Viewer:
         msgs = list(self.sim.events) + ([st["message"]] if st.get("message") else [])
         if msgs:
             self.text(msgs[-1], W - u(24), self.screen.get_height() - u(11), 12, MUTED, "regular", "right")
+
+    def _certainty(self):
+        """(gain in log det I, gain in 2 tau_p + tau_theta) over odometry only, at the true poses.
+
+        log det I is how certain the map can be (slam/information.py). With odometry only the graph is a
+        path, a tree, so its log det I equals its spanning tree bound exactly, and both gains start at 0.
+        Recomputed only when the graph changes.
+        """
+        g = self.sim.graph
+        if self._cert_key != g.version:
+            self._cert_key, self._cert = g.version, None
+            if len(g.nodes) >= 2 and all(n.true_pose is not None for n in g.nodes):
+                try:
+                    poses = information.true_poses(g)
+                    odom = [e for e in g.edges if e.kind == "odom"]
+                    base = information.safe_logdet(
+                        information.information_matrix(poses, [(e.i, e.j) for e in odom], [e.info for e in odom]))
+                    self._cert = (information.logdet_information(g) - base, information.tree_bound(g) - base)
+                except (ValueError, np.linalg.LinAlgError):
+                    self._cert = None
+        return self._cert
 
     def _lidar_label(self):
         deg = round(math.degrees(self.sim.cfg.lidar.fov))
