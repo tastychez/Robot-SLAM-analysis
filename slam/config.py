@@ -44,16 +44,16 @@ class FrontendConfig:
     keyframe_min_turn: float = math.radians(20)
     odom_info: tuple = (100.0, 100.0, 400.0)    # diag information for odometry edges (1/sigma^2)
     loop_info: tuple = (2500.0, 2500.0, 10000.0)  # diag information for loop-closure edges
-    loop_mode: str = "off"                      # "off" | "oracle" | "icp"
+    loop_mode: str = "icp"                      # "off" | "oracle" | "icp"
     loop_min_gap: int = 5                       # only close loops to nodes at least this many poses back
-    loop_search_radius: float = 1.5             # icp mode: candidates within this distance of the current estimate
+    loop_search_radius: float = 3.5             # icp mode: candidates within this distance of the current estimate
     oracle_max_dist: float = 1.2                # oracle mode: true distance needed to "recognize" a place
     oracle_noise: tuple = (0.02, 0.02, 0.01)    # oracle mode: noise added to the true relative pose
     icp_max_correspondence_distance: float = 0.5  # reject distant scan-point matches (m)
     icp_tolerance: float = 1e-4                 # icp mode: ICP has converged when an update is smaller than this
     icp_max_plane_rmse: float = 0.08            # icp mode: accept only converged matches whose point-to-plane fit is below this (m)...
     icp_min_inlier_ratio: float = 0.5           # ...and where this fraction of points found a partner within 0.1 m
-    icp_verbose: bool = False                   # icp mode: print every attempt (for tuning)
+    icp_verbose: bool = True                   # icp mode: print every attempt (for tuning)
     auto_optimize: bool = True                  # run the optimizer after every new loop closure
 
 
