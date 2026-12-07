@@ -96,7 +96,7 @@ The bound held on all 965 graphs.
 
 - The graphs are small (15 to 46 poses) because the robot drops a pose every 2 seconds.
 - We evaluate I at the true poses. A real robot only has its estimate.
-- The loop closures come from the oracle. Real ICP loop closures would be fewer and noisier.
+- The loop closures come from the oracle. ICP mode now finds about as many in all three rooms, each within 3 cm of the truth (see the main README), but we have not rerun this experiment on ICP loop closures yet.
 - Greedy picks by the tree bound ell. The figures score it on log det I.
 
 ## Tests

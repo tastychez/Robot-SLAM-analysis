@@ -123,3 +123,15 @@ def office_world():
 
 
 WORLDS.update({"rect_room": rect_room, "video_room": video_room, "office": office_world})
+
+# Autopilot loops (counter-clockwise), one per room, each clear of every wall and obstacle in it.
+ROUTES = {
+    "rect_room": [(8.5, 1.5), (8.5, 4.5), (1.5, 4.5), (1.5, 1.5)],     # 1.5 m in, clear of the corner shapes
+    "video_room": [(6.0, 1.2), (6.0, 3.3), (1.2, 3.3), (1.2, 1.2)],    # inside the 8 x 4.5 m room, past the round obstacle
+    "office": [(10.5, 1.3), (10.5, 4.0), (1.5, 4.0), (1.5, 1.3)],     # around the partition wall, under the box
+}
+
+
+def default_route(name):
+    """The autopilot loop for a room, as a list of (x, y) waypoints."""
+    return list(ROUTES[name])

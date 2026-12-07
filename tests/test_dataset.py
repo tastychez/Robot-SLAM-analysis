@@ -17,7 +17,7 @@ from slam.sim import Simulation
 def saved(tmp_path_factory):
     cfg = SimConfig(seed=5)
     sim = Simulation(cfg)
-    auto = WaypointController(cfg.waypoints, cfg.robot, laps=2)
+    auto = WaypointController(cfg.route(), cfg.robot, laps=2)
     while not auto.done and sim.t < 120:
         sim.step(*auto.command(sim.robot.pose))
     root = tmp_path_factory.mktemp("runs")

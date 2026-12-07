@@ -103,7 +103,7 @@ def simulate(name, laps, waypoints=None, seed=SEED):
     if waypoints is not None:
         cfg.waypoints = list(waypoints)
     sim = Simulation(cfg)
-    auto = WaypointController(cfg.waypoints, cfg.robot, laps=laps)
+    auto = WaypointController(cfg.route(), cfg.robot, laps=laps)
     while not auto.done and sim.t < SECONDS_PER_LAP * laps:
         sim.step(*auto.command(sim.robot.pose))
     g = sim.graph
@@ -112,7 +112,7 @@ def simulate(name, laps, waypoints=None, seed=SEED):
     assert len(odom) + len(loops) == len(g.edges)
     poses = inf.true_poses(g)
     return {"name": name, "kind": "standard" if waypoints is None else "random", "seed": seed, "laps": laps,
-            "waypoints": [list(p) for p in cfg.waypoints], "poses": poses, "odom": odom, "loops": loops,
+            "waypoints": [list(p) for p in cfg.route()], "poses": poses, "odom": odom, "loops": loops,
             "candidates": loop_candidates(poses, cfg.frontend), "route_done": bool(auto.done),
             "ever_stuck": bool(any(sim.recorder.stuck)), "sim_seconds": round(sim.t, 2)}
 

@@ -1,6 +1,6 @@
 # Robot-SLAM-analysis
 
-A 2D pose graph SLAM simulator for our discrete math project. A differential-drive robot drives around a room with walls and obstacles. It has a lidar and wheel odometry, both with noise, and builds a pose graph as it goes. The plan is to add ICP loop closures and a Gauss-Newton optimizer, then study how the graph's structure (cycles, spanning trees) relates to map error and uncertainty.
+A 2D pose graph SLAM simulator for our discrete math project. A differential-drive robot drives around a room with walls and obstacles. It has a lidar and wheel odometry, both with noise, and builds a pose graph as it goes. ICP scan matching finds real loop closures. Next is the Gauss-Newton optimizer. We also study how the graph's structure (cycles, spanning trees) relates to map uncertainty (`experiments/README.md`).
 
 ## Setup
 
@@ -15,33 +15,19 @@ Without uv: `python3 -m venv .venv && source .venv/bin/activate && pip install -
 
 Adding a package: `uv add <name>` (it updates `pyproject.toml` and `uv.lock`, commit both).
 
-## ICP draft (`icp.py`)
-
-Current ICP code is a rough draft but has most of the functions needed. Currently just creates some fake data and performs point to plane icp
-
-How to run
-
-Requires Python 3.12 or newer and uv.
-
-```bash
-uv sync
-uv run icp.py
-```
-
-Also can you guys use uv for python packages, its like really easy
-
 ## Run it
 
 ```bash
 python run_sim.py                     # drive with the arrow keys
 python run_sim.py --mode path         # autopilot drives two laps of the room
 python run_sim.py --loops oracle      # start with oracle loop closures on
+python run_sim.py --mode path --loops icp   # autopilot with real ICP loop closures
 python run_sim.py --replay runs/sample # replay a saved run exactly
 python run_sim.py --mode path --headless --loops oracle   # no window, simulate two laps and save
 python -m pytest                      # tests
 ```
 
-**Every run saves itself.** When you close the window (or press R to reset), the run is written to its own folder like `runs/2026-12-03_14-22-05_keys/`. Nothing to press. S saves early, and `--no-save` turns it off. Runs that barely moved are skipped. Your own runs stay out of git. `runs/sample/` is a shared example run that is committed.
+**Every run saves itself.** When you close the window (or press R to reset), the run is written to its own folder like `runs/2026-12-03_14-22-05_keys/`, named after what drove it (`keys`, `autopilot`, `autopilot-keys` or `replay`). Nothing to press. S saves early, and `--no-save` turns it off. Runs that barely moved are skipped. Your own runs stay out of git. `runs/sample/` is a shared example run that is committed.
 
 ## Controls
 
@@ -75,7 +61,7 @@ For now the window starts with the real robot, its lidar and the pose graph draw
 - **Gray dots** (key 2) are each pose's lidar scan drawn at its odometry pose. That's the robot's map from odometry alone, and it slowly slides off the real walls.
 - **Stuck on a wall.** Drive into a wall and the robot stops, but the wheels keep spinning, so odometry keeps counting. A red banner says so.
 - **Bottom strip.** Poses, loop closures, independent loops (edges - poses + 1) and spanning trees (Kirchhoff's Matrix-Tree theorem on the graph Laplacian). **Certainty gained** is how much more certain the map can be than with odometry alone (the rise in log det of the Fisher information, at the true poses). **Tree prediction** is the same rise predicted from spanning trees alone (2 tau_p + tau_theta). Both start at 0 and climb together with every loop closure. See `experiments/README.md` for the full experiment.
-- Other layouts: set `world = "video_room"` (8 x 4.5 m with a round obstacle) or `"office"` (12 x 8 m with a corridor) in `slam/config.py`, or add obstacles to `rect_room()` in `slam/world.py` (`polygon(...)` turns a list of corners into walls).
+- Other layouts: set `world = "video_room"` (8 x 4.5 m with a round obstacle) or `"office"` (12 x 8 m with a corridor) in `slam/config.py`, or add obstacles to `rect_room()` in `slam/world.py` (`polygon(...)` turns a list of corners into walls). Each room has its own autopilot loop in `ROUTES` in `slam/world.py`, so switching rooms switches the route. Set `waypoints` in `slam/config.py` to drive your own route instead.
 
 ## Code map
 
@@ -87,11 +73,12 @@ For now the window starts with the real robot, its lidar and the pose graph draw
 | `slam/robot.py` | true robot motion, gets stuck on walls | done |
 | `slam/sensors.py` | wheel odometry and lidar with noise | done |
 | `slam/controllers.py` | arrow keys and waypoint autopilot | done |
-| `slam/frontend.py` | keyframes, odometry edges, loop-closure search (oracle and ICP) | done, ICP path waits on `icp.py` |
+| `slam/frontend.py` | keyframes, odometry edges, loop-closure search (oracle and ICP) | done |
 | `slam/pose_graph.py` | nodes, edges, edge error, g2o read/write | done |
 | `slam/graph_metrics.py` | Laplacian, connectivity, independent loops, spanning trees | done |
 | `slam/estimator.py` | SLAM estimate shown in blue | waits on `optimizer.py` |
-| `slam/icp.py` | **ICP scan matching** | **TODO** |
+| `slam/icp.py` | ICP scan matching (point-to-plane least squares) | done |
+| `slam/information.py` | Fisher information, weighted spanning trees, effective resistance | done |
 | `slam/optimizer.py` | **Gauss-Newton pose graph optimization** | **TODO** |
 | `slam/recorder.py` | records every step, saves each run to its own folder automatically | done |
 | `slam/dataset.py` | `load_run` / `latest_run`: load a saved run, ICP test pairs, ready-made graphs | done |
@@ -99,6 +86,7 @@ For now the window starts with the real robot, its lidar and the pose graph draw
 | `slam/sim.py` | wires it all together, no pygame, usable from notebooks | done |
 | `slam/viz.py`, `run_sim.py` | pygame window and command line | done |
 | `slam/hidpi_window.py` | sharp full-resolution window on Retina Macs (set `SLAM_NO_HIDPI=1` to turn it off) | done |
+| `experiments/trees_vs_uncertainty.py` | spanning trees vs map certainty, figures in `results/` | done |
 
 ## Conventions
 
@@ -107,21 +95,24 @@ For now the window starts with the real robot, its lidar and the pose graph draw
 - An edge `i -> j` stores `z` = pose of node j seen from node i, so perfect data gives `between(x_i, x_j) == z`.
 - `node.true_pose` is ground truth for evaluation only. SLAM code must never read it.
 
-## Contracts for the TODO parts
+## How the parts fit
 
-**ICP** (`slam/icp.py`)
+**ICP** (`slam/icp.py`, done)
 
 ```python
-pose, stats = icp(source, target, init=np.zeros(3), max_iter=30)
+pose, stats = icp(source, target, init=None, max_iter=30, tolerance=1e-6, max_correspondence_distance=0.5)
 # source: 2xN new scan, target: 2xM old scan, both in their own robot frames
 # pose:   [x, y, theta] so that transform_points(pose, source) lands on target
 #         (= pose of the new keyframe seen from the old one = the loop-closure z)
-# stats:  {"rmse", "inlier_ratio", "iterations", "converged"}
+# stats:  {"rmse", "point_to_plane_rmse", "correspondences", "inlier_ratio", "iterations", "converged"}
+# the front end passes tolerance=icp_tolerance (1e-4) from slam/config.py
 ```
 
-Press L twice to switch to ICP mode. Matches are accepted when `rmse < icp_max_rmse` and `inlier_ratio > icp_min_inlier_ratio` (`slam/config.py`).
+ICP only uses point pairs within `icp_max_correspondence_distance` (0.5 m by default). Farther pairs are rejected. `rmse` is calculated over those pairs, `point_to_plane_rmse` is the distance from each point to the matching wall, and `inlier_ratio` counts the points matched within 0.1 m. Press L twice to switch to ICP mode.
 
-**Optimizer** (`slam/optimizer.py`)
+In ICP mode, each new pose looks for old poses within `loop_search_radius` (1.5 m) of where the robot thinks it is and tries ICP on the 3 closest. A match becomes a loop closure only if ICP converged (an update smaller than `icp_tolerance`), `point_to_plane_rmse < icp_max_plane_rmse` (8 cm) and `inlier_ratio > icp_min_inlier_ratio` (50%). These thresholds come from 678 logged attempts in all three rooms with the true answer known. The rule kept 79 to 111 correct matches per setup and accepted no wrong ones. The older rule (nearest-point `rmse` under 5 cm) rejected almost every correct match at 180 beams. Set `icp_verbose = True` in `slam/config.py` to print every attempt.
+
+**Optimizer** (`slam/optimizer.py`, TODO)
 
 ```python
 stats = optimize(graph, iterations=10, anchor=0)
@@ -173,7 +164,7 @@ print(run.evaluate(graph.poses()))            # RMSE / final error against the t
 | `graph_oracle.g2o` | odometry edges + ground-truth loop closures with noise, ready to test an optimizer |
 | `graph_true.g2o` | same edges, nodes at the true poses (answer key) |
 | `graph_est.g2o` | nodes at the current SLAM estimate |
-| `loop_attempts.json` | every loop-closure attempt: which poses, ICP starting guess, ICP result, true answer, rmse, inlier ratio, accepted or not |
+| `loop_attempts.json` | every loop-closure attempt: which poses, ICP starting guess, ICP result, true answer, rmse, point-to-plane fit, inlier ratio, converged, accepted or not |
 | `final.png` | the last frame |
 
 `data.npz` arrays (T = physics steps at 1/60 s, K = poses, N = lidar beams, E = edges):

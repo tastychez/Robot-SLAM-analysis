@@ -39,7 +39,7 @@ LAYERS = [("true", "Real robot", GREEN), ("odom", "Odometry estimate + its pose 
           ("graph", "Pose graph at the real poses", SPRING)]
 ODOM_EDGE = (178, 178, 182)        # the odometry pose graph is drawn in gray, under the real one
 ODOM_LOOP = (150, 178, 236)
-SCAN_FLASH_S = 0.5     # how long a lidar scan stays visible after it fires
+SCAN_FLASH_S = 0.8     # how long a lidar scan stays visible after it fires
 # At start: real robot, lidar and the pose graph at the real poses. The odometry estimate, its pose
 # graph and its scan points are still computed and saved; press 2 to show them.
 LAYERS_OFF_AT_START = {"odom", "trails"}
