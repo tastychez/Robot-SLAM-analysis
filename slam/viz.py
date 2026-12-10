@@ -232,9 +232,10 @@ class Viewer:
         ray = mix(RED, WHITE, 0.8 + 0.2 * fade)
         for h in hits:
             pygame.draw.aaline(self.screen, ray, origin, h)
-        dot = mix(RED, WHITE, 0.2 + 0.8 * fade)
-        for h in hits:
-            aa_circle(self.screen, dot, h, self.u(2))
+        if fade < 0.6:                 # hit dots stay red-ish, then vanish (fading to white looked like holes in the walls)
+            dot = mix(RED, WHITE, 0.15 + 0.6 * fade)
+            for h in hits:
+                aa_circle(self.screen, dot, h, self.u(2))
 
     # ---------- pose graph and the robot's map ----------
     def _background(self):
@@ -259,7 +260,7 @@ class Viewer:
             self.bg_key = want
         return self.bg
 
-    def _graph(self, which, edge_color, loop_color, dot_color, edge_w=1.6):
+    def _graph(self, which, edge_color, loop_color, dot_color, edge_w=1.6, loop_w=1.4):
         """Draw the pose graph with every node at its real ("true"), odometry ("odom") or SLAM ("est") pose.
 
         Same nodes and edges each time, only the positions change. At the real poses the loop closures
@@ -277,15 +278,30 @@ class Viewer:
         else:
             P = g.poses()
         Q = V.pts(P[:, :2].T)
+        for e in g.edges:                   # loop closures first and thin, so the path reads on top of them
+            if e.kind != "odom":
+                thick_line(self.screen, loop_color, Q[e.i], Q[e.j], self.u(loop_w))
         for e in g.edges:
             if e.kind == "odom":
                 thick_line(self.screen, edge_color, Q[e.i], Q[e.j], self.u(edge_w))
-        for e in g.edges:
-            if e.kind != "odom":
-                thick_line(self.screen, loop_color, Q[e.i], Q[e.j], self.u(2))
         for q in Q:
             aa_circle(self.screen, WHITE, q, self.u(4.5))
             aa_circle(self.screen, dot_color, q, self.u(3.2))
+
+    def _estimate_dots(self):
+        """Where SLAM thinks each pose is: a small blue dot. Sitting on the pink dot = SLAM got it right."""
+        g = self.sim.graph
+        if not g.nodes:
+            return
+        for q in self.view.pts(g.poses()[:, :2].T):
+            aa_circle(self.screen, WHITE, q, self.u(3.3))
+            aa_circle(self.screen, BLUE, q, self.u(2.3))
+
+    def _estimate_ring(self, pose):
+        """The SLAM estimate of the robot as a blue ring, drawn over the green robot so both stay visible."""
+        c = self.view.px(pose[0], pose[1])
+        r = max(self.u(10), self.sim.cfg.robot.radius * self.view.scale) * 1.45
+        aa_ring(self.screen, BLUE, c, r, max(2, self.u(2.4)))
 
     # ---------- frame ----------
     def draw(self, status):
@@ -302,16 +318,16 @@ class Viewer:
         if self.layers["graph"]:         # key 6: the same graph at the real poses
             self._graph("true", SPRING, LOOP, SPRING)
         if self.layers["est"] and getattr(sim.estimator, "available", False):
-            self._graph("est", mix(BLUE, WHITE, 0.45), LOOP, BLUE, 1.3)   # once the optimizer works
+            self._estimate_dots()        # key 3: SLAM's estimate of every pose (once the optimizer has run)
         if self.layers["lidar"]:
             self._lidar_flash()
         if self.layers["odom"]:
             self._robot(V, m["odom"], GRAY)
             self._offscreen_marker(m["odom"], GRAY, m["odom_pos_err"])
-        if self.layers["est"] and m["est"] is not None:
-            self._robot(V, m["est"], BLUE)
         if self.layers["true"]:
             self._robot(V, m["true"], GREEN)
+        if self.layers["est"] and m["est"] is not None:
+            self._estimate_ring(m["est"])
         if m["stuck"]:
             self._stuck_banner()
         scr.set_clip(None)
@@ -394,10 +410,12 @@ class Viewer:
 
         # legend of what's on screen: wraps into rows, and the rows are centered in the strip
         legend = [("circle", GREEN, "Real robot"),
-                  ("circle", BLUE, "Estimated pose" + ("" if m["est"] is not None else " (empty)")),
+                  ("ring", BLUE, "SLAM estimate" + ("" if m["est"] is not None else " (after 1st loop closure)")),
                   ("ray", RED, self._lidar_label())]
         if L["graph"]:
             legend += [("node", SPRING, "Pose graph (real poses)"), ("line", LOOP, "Loop closure")]
+        if L["est"] and m["est"] is not None:
+            legend.append(("dot", BLUE, "SLAM estimate of each pose"))
         if L["odom"]:
             legend += [("circle", GRAY, "Odometry estimate"), ("node", ODOM_EDGE, "Pose graph (odometry)"),
                        ("dots", SCAN_DOT, "Lidar points")]
@@ -421,6 +439,11 @@ class Viewer:
             if kind == "circle":
                 aa_circle(self.screen, INK, mid, u(6.5))
                 aa_circle(self.screen, color, mid, u(5))
+            elif kind == "ring":
+                aa_ring(self.screen, color, mid, u(6.5), max(2, u(2.2)))
+            elif kind == "dot":
+                aa_circle(self.screen, SPRING, mid, u(3.4))
+                aa_circle(self.screen, color, mid, u(2.3))
             elif kind == "ray":
                 for ang in (-0.6, 0.0, 0.6):
                     tip = (lx + u(14) * math.cos(ang), ly - u(4) - u(14) * math.sin(ang))
