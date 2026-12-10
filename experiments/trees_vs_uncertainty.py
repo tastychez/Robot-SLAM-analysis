@@ -300,10 +300,15 @@ def ell_gains(grow, cands):
     return 2 * np.log1p(w[:, 0] * rp) + np.log1p(w[:, 1] * rt), rp, rt
 
 
-def greedy_order(poses, odom, cands):
+def greedy_order(poses, odom, cands, k = None):
+    if k is None:
+        k = len(cands)
+
+    if k < 0 or k > len(cands):
+        raise ValueError("Invalid edge budget")
     grow = Growing(poses, odom)
     chosen, left = [], list(range(len(cands)))
-    while left:
+    while left and len(chosen) < k:
         gain, _, _ = ell_gains(grow, [cands[c] for c in left])
         best = left.pop(int(np.argmax(gain)))
         chosen.append(best)
