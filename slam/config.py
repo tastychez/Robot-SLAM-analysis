@@ -53,7 +53,7 @@ class FrontendConfig:
     icp_tolerance: float = 1e-4                 # icp mode: ICP has converged when an update is smaller than this
     icp_max_plane_rmse: float = 0.08            # icp mode: accept only converged matches whose point-to-plane fit is below this (m)...
     icp_min_inlier_ratio: float = 0.5           # ...and where this fraction of points found a partner within 0.1 m
-    icp_verbose: bool = True                   # icp mode: print every attempt (for tuning)
+    icp_verbose: bool = False                   # icp mode: print every attempt (for tuning)
     auto_optimize: bool = True                  # run the optimizer after every new loop closure
 
 

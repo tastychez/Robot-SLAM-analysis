@@ -82,10 +82,14 @@ class Frontend:
         """Real loop closure: search near the current ESTIMATE, align scans with ICP, accept good matches."""
         nodes = self.graph.nodes
         new = nodes[k]
+        if not self._scan_ok(new):                 # too few lidar returns to match (e.g. nothing in range)
+            if self.cfg.icp_verbose:
+                print(f"ICP node {k}: scan has too few points, skipping")
+            return None
         cands = []
         for i in range(k - self.cfg.loop_min_gap + 1):
             d = float(np.hypot(*(nodes[i].pose[:2] - new.pose[:2])))
-            if d < self.cfg.loop_search_radius:
+            if d < self.cfg.loop_search_radius and self._scan_ok(nodes[i]):
                 cands.append((d, i))
         if not cands:
             if self.cfg.icp_verbose:
@@ -125,6 +129,11 @@ class Frontend:
         self.graph.add_edge(i, k, pose, self.cfg.loop_info, "loop")
         return {"kind": "icp", "accepted": True, "i": i, "j": k, "stats": stats,
                 "msg": f"ICP loop closure {i} -> {k} (fit {100 * stats['point_to_plane_rmse']:.1f} cm)"}
+
+    @staticmethod
+    def _scan_ok(node, min_points=10):
+        """ICP needs a real scan on both sides. icp.py raises on an empty one, so skip those poses."""
+        return node.scan is not None and node.scan.ndim == 2 and node.scan.shape[1] >= min_points
 
     def icp_accepts(self, stats):
         """Keep an ICP match only if it converged, fits well, and most points found a partner.

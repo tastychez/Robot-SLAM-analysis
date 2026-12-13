@@ -95,4 +95,3 @@ def test_custom_waypoints_override_the_room_route():
     assert cfg.route() == [(3.0, 2.0), (6.0, 2.0)]
     assert SimConfig.from_dict(cfg.to_dict()).route() == [(3.0, 2.0), (6.0, 2.0)]
     assert SimConfig.from_dict(SimConfig().to_dict()).route() == ROUTES["rect_room"]
->>>>>>> deaa7e4eee722ce979e9c640f94c0360d96fbc91

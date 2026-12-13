@@ -18,6 +18,6 @@ dependencies = [
 dev = ["pytest>=8"]
 
 [tool.uv]
-# this repo is scripts (run_sim.py, icp.py) plus the slam/ folder, not an installable package,
+# this repo is scripts (run_sim.py) plus the slam/ folder, not an installable package,
 # so uv just installs the dependencies (no build step)
 package = false

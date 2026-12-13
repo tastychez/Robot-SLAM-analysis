@@ -1,8 +1,8 @@
 """The SLAM estimate shown in blue.
 
-GraphEstimator stays empty (returns None) until slam/optimizer.py is
-implemented. After that it lights up on its own: the estimate is the latest
-optimized keyframe plus the odometry since that keyframe.
+GraphEstimator stays empty (returns None) until the first loop closure lets
+slam/optimizer.py run. After that the estimate is the latest optimized
+keyframe plus the odometry since that keyframe.
 """
 from .geometry import compose, between
 from . import optimizer as optimizer_module
@@ -30,7 +30,7 @@ class GraphEstimator:
         self.odometry = odometry
         self.cfg = frontend_cfg
         self.available = False
-        self.status = "not implemented yet (slam/optimizer.py)"
+        self.status = "waiting for the first loop closure"
         self.history = []          # one entry per optimizer run, saved with the run
 
     def on_loop_closure(self):

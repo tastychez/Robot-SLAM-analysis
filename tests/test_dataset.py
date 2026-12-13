@@ -40,7 +40,10 @@ def test_run_loads_and_matches_the_sim(saved):
     assert np.allclose(run.true_poses[-1], sim.robot.pose)
     assert np.allclose(run.odom_poses[-1], sim.odometry.pose)
     assert run.wheel_true.shape == run.wheel_measured.shape == (len(run.t), 2)
-    assert np.isnan(run.est_poses).all()                       # no optimizer yet
+    assert run.est_poses.shape == run.true_poses.shape
+    live = ~np.isnan(run.est_poses[:, 0])                     # NaN until the optimizer first runs
+    assert live.any() and live[-1]
+    assert np.allclose(run.est_poses[-1], sim.metrics()["est"])
     assert run.scan_ranges.shape == run.scan_ranges_true.shape == (run.num_poses, sim.cfg.lidar.num_beams)
     assert run.world.width == sim.world.width and len(run.world_segments) == len(sim.world.segments)
     assert list_runs(root) == [folder] and latest_run(root).folder == folder
@@ -55,7 +58,9 @@ def test_summary_has_the_team_metrics(saved):
     true = np.array(sim.recorder.true)
     assert odo == pytest.approx(error_report(np.array(sim.recorder.odom), true))
     assert odo["final_position_m"] == pytest.approx(np.hypot(*(sim.odometry.pose[:2] - sim.robot.pose[:2])))
-    assert s["slam_error_every_step"] is None
+    slam = s["slam_error_every_step"]
+    assert slam is not None
+    assert slam["final_position_m"] < odo["final_position_m"]  # the optimizer ends closer to the truth than odometry
     assert s["graph"]["poses"] == len(sim.graph.nodes)
 
 
