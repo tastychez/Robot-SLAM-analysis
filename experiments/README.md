@@ -1,5 +1,7 @@
 # Spanning trees vs uncertainty
 
+This folder has three experiments, all run from the repo root. Most of this page covers the spanning trees experiment. The greedy vs brute force experiment and the optimizer animation are at the end.
+
 How certain can the robot's map be? The answer is in the pose graph's Fisher information I. Its log determinant is a hard piece of linear algebra that depends on every pose and every measurement. Khosoussi, Huang and Dissanayake (ICRA 2016) showed that it is almost fully set by a counting number: the weighted number of spanning trees of the graph.
 
 This experiment reproduces that result in our simulator. Then it uses spanning trees to decide which loop closures help the most.
@@ -7,10 +9,10 @@ This experiment reproduces that result in our simulator. Then it uses spanning t
 ## Run it
 
 ```bash
-MPLBACKEND=Agg .venv/bin/python experiments/trees_vs_uncertainty.py
+python -m experiments.trees_vs_uncertainty
 ```
 
-It takes about 7 seconds and opens no window. Every figure, table and number goes to `results/trees_vs_uncertainty/`. The `results/` folder is not committed to git, so run the script once to make them. The seeds are fixed, so a rerun gives the same files. The math is in `slam/information.py` and its tests are in `tests/test_information.py`.
+It takes about 10 seconds and opens no window. Every figure, table and number goes to `results/trees_vs_uncertainty/`. These files are not committed to git, so run the script once to make them. The seeds are fixed, so a rerun gives the same files. The math is in `slam/information.py` and its tests are in `tests/test_information.py`.
 
 ## What we compute
 
@@ -96,12 +98,34 @@ The bound held on all 965 graphs.
 
 - The graphs are small (15 to 46 poses) because the robot drops a pose every 2 seconds.
 - We evaluate I at the true poses. A real robot only has its estimate.
-- The loop closures come from the oracle. ICP mode now finds about as many in all three rooms, each within 3 cm of the truth (see the main README), but we have not rerun this experiment on ICP loop closures yet.
+- The loop closures come from the oracle. ICP mode now finds about as many in all three rooms, each within 3 cm of the truth (see the main README), but we have not rerun this experiment on ICP loop closures. The greedy vs brute force experiment below does use ICP loop closures.
 - Greedy picks by the tree bound ell. The figures score it on log det I.
 
 ## Tests
 
 `tests/test_information.py` checks the Jacobians against finite differences and the Matrix-Tree theorem on small graphs (a path has 1 spanning tree, a 4-cycle has 4, K5 has 125). It checks ell <= log det I on 60 random graphs with random poses and that log det I goes to ell as the positions shrink. It also checks the determinant lemma for adding one edge.
+
+## Greedy vs brute force (`greedy_vs_optimal_icp.py`)
+
+```bash
+python -m experiments.greedy_vs_optimal_icp
+```
+
+Run it from the repo root. It takes about 10 seconds. It uses the 16 ICP loop closures the robot found in `runs/sample`. For every budget k from 1 to 16, it picks k of them two ways. Greedy uses `greedy_order` from `trees_vs_uncertainty.py`, and brute force tries every subset of size k with `slam/edge_selection.py`. Both are scored by weighted tree connectivity (2 tau_p + tau_theta). Each pick is then optimized and compared against the true poses.
+
+- Greedy came within 0.3% of the brute force score at every budget and matched it at k = 1, 2, 3 and 16.
+- Greedy needed 1,496 score evaluations across all 16 budgets. Brute force needed 65,535, up to 12,870 for a single budget (k = 8).
+- With 3 greedy loop closures, the position RMSE after optimizing was 5.43 cm, almost the same as 5.42 cm with all 16.
+
+Figures and `results.csv` are in `results/greedy_vs_optimal/`. The timing columns change from run to run.
+
+## Optimizer animation (`optimizer_animation.py`)
+
+```bash
+python -m experiments.optimizer_animation
+```
+
+It makes a GIF of the robot building its pose graph from `runs/sample`, then batch Gauss-Newton pulling the graph into place. The robot's motion between recorded poses is interpolated for playback, but the solver steps are real. It saves to `results/optimizer_animation/`. Options are `--loops oracle` for the ground-truth loop closures, `--speed 1` for full speed (default 0.5), `--run <folder>` for another saved run and `--output <file>.gif`.
 
 ## References
 

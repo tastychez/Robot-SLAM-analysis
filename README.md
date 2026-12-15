@@ -1,6 +1,6 @@
 # Robot SLAM Analysis
 
-Our final project for Discrete Mathematics at Olin College. We built 2D pose graph SLAM in our own Python simulator and used graph theory to study it. A differential-drive robot drives around a room with walls and obstacles. It has a lidar and wheel odometry, both with noise, and builds a pose graph as it goes. ICP scan matching finds loop closures, and a Gauss-Newton optimizer pulls every pose back into place. We also test how the graph's structure (cycles and spanning trees) predicts how certain the map can be (`experiments/README.md`).
+Our final project for Discrete Mathematics at Olin College. We built 2D pose graph SLAM in our own Python simulator and used graph theory to study it. A differential-drive robot drives around a room with walls and obstacles. It has a lidar and wheel odometry, both with noise, and builds a pose graph as it goes. ICP scan matching finds loop closures, and a Gauss-Newton optimizer pulls every pose back into place. We also test how the graph's structure (cycles and spanning trees) predicts how certain the map can be, and whether a fast greedy method picks loop closures almost as well as checking every combination (`experiments/README.md`).
 
 ![Simulator demo: the robot gets stuck on a wall, odometry drifts, and loop closures keep the SLAM estimate on the real robot](docs/slam_demo.gif)
 
@@ -8,8 +8,9 @@ Our final project for Discrete Mathematics at Olin College. We built 2D pose gra
 
 ## Results
 
-- **SLAM vs odometry.** In the committed sample run (`runs/sample/`, autopilot with ICP loop closures, 39 m driven), odometry alone ends 1.78 m from the real robot. SLAM ends 2.3 cm away, using 16 loop closures. Replay it with `python run_sim.py --replay runs/sample`.
+- **SLAM vs odometry.** In the committed sample run (`runs/sample/`, autopilot with ICP loop closures, 39 m driven), odometry alone ends 1.78 m from the real robot. SLAM ends 2.3 cm away, using 16 loop closures, and its average position error across its 23 poses (RMSE) is 5.4 cm. Replay it with `python run_sim.py --replay runs/sample`.
 - **Spanning trees predict map certainty.** Across 965 pose graphs from our simulator, the gain in certainty predicted from spanning trees alone matched the actual gain with a correlation of 0.9999. Choosing loop closures by how much they add to the spanning tree count reached half of the possible gain with fewer loop closures than adding them in time order. Details and figures are in `experiments/README.md`.
+- **Greedy vs brute force loop closure selection.** The sample run has 16 ICP loop closures. For every budget from 1 to 16, greedy selection by spanning tree score came within 0.3% of the best score that checking every combination found. Greedy needed 1,496 score evaluations across all 16 budgets, while brute force needed 65,535. With just 3 loop closures picked by greedy, the average position error after optimizing was 5.43 cm, almost the same as 5.42 cm with all 16. Figures and the full table are in `results/greedy_vs_optimal/`.
 
 ## Setup
 
@@ -38,11 +39,19 @@ python -m pytest                      # tests
 
 **Every run saves itself.** When you close the window (or press R to reset), the run is written to its own folder like `runs/2026-12-03_14-22-05_keys/`, named after what drove it (`keys`, `autopilot`, `autopilot-keys` or `replay`). Nothing to press. S saves early, and `--no-save` turns it off. Runs that barely moved are skipped. Your own runs stay out of git. `runs/sample/` is a shared example run that is committed.
 
+The experiments run from the repo root as modules (about 10 seconds each, no window):
+
+```bash
+python -m experiments.trees_vs_uncertainty    # spanning trees vs map certainty
+python -m experiments.greedy_vs_optimal_icp   # greedy vs brute force loop closure selection
+python -m experiments.optimizer_animation     # GIF of the robot building its pose graph and the optimizer pulling it into place
+```
+
 ## Controls
 
 | Key | Action |
 |---|---|
-| Arrows | move in screen directions (up = up, right = right, two keys for diagonals); the robot turns to face that way and drives |
+| Arrows | move in screen directions (up = up, right = right, two keys for diagonals), and the robot turns to face that way and drives |
 | P | autopilot on/off (pressing an arrow also turns it off) |
 | Space | pause |
 | + / - | sim speed 1x, 2x, 4x, 8x |
@@ -95,7 +104,10 @@ The window starts with the real robot, its lidar and the pose graph drawn at the
 | `slam/sim.py` | wires it all together, no pygame, usable from notebooks |
 | `slam/viz.py`, `run_sim.py` | pygame window and command line |
 | `slam/hidpi_window.py` | sharp full-resolution window on Retina Macs (set `SLAM_NO_HIDPI=1` to turn it off) |
-| `experiments/trees_vs_uncertainty.py` | spanning trees vs map certainty, writes its figures and tables to `results/` (not committed, run it to make them) |
+| `slam/edge_selection.py` | spanning tree score of a set of loop closures, and brute force search over every subset of a given size |
+| `experiments/trees_vs_uncertainty.py` | spanning trees vs map certainty, writes its figures and tables to `results/trees_vs_uncertainty/` (not committed, run it to make them) |
+| `experiments/greedy_vs_optimal_icp.py` | greedy vs brute force loop closure selection on the sample run's ICP loop closures, figures and `results.csv` in `results/greedy_vs_optimal/` (committed) |
+| `experiments/optimizer_animation.py` | GIF of the robot building its pose graph from `runs/sample` and the optimizer pulling it into place, saved to `results/optimizer_animation/` (options: `--loops oracle`, `--speed 1`, `--run <folder>`, `--output <file>.gif`) |
 | `tests/` | 67 pytest tests (`python -m pytest`) |
 | `test_optimizer_manual.py`, `test_optimizer_dataset.py` | quick optimizer checks on a hand-made 3-pose graph and on `runs/sample` (run with `python <file>`) |
 | `pose_graph_pseudocode.md` | the pose graph and optimizer plan, written before the code |
@@ -105,7 +117,7 @@ The window starts with the real robot, its lidar and the pose graph drawn at the
 ## Conventions
 
 - Units are meters and radians. A pose is `np.array([x, y, theta])` with theta in [-pi, pi).
-- Point sets are **2xN** arrays (row 0 = x, row 1 = y), the same as the ICP notebook.
+- Point sets are **2xN** arrays (row 0 = x, row 1 = y).
 - An edge `i -> j` stores `z` = pose of node j seen from node i, so perfect data gives `between(x_i, x_j) == z`.
 - `node.true_pose` is ground truth for evaluation only. SLAM code must never read it.
 
@@ -122,7 +134,7 @@ pose, stats = icp(source, target, init=None, max_iter=30, tolerance=1e-6, max_co
 # the front end passes tolerance=icp_tolerance (1e-4) from slam/config.py
 ```
 
-ICP only uses point pairs within `icp_max_correspondence_distance` (0.5 m by default). Farther pairs are rejected. `rmse` is calculated over those pairs, `point_to_plane_rmse` is the distance from each point to the matching wall, and `inlier_ratio` counts the points matched within 0.1 m. Press L twice to switch to ICP mode.
+ICP only uses point pairs within `icp_max_correspondence_distance` (0.5 m by default). Farther pairs are rejected. `rmse` is calculated over those pairs, `point_to_plane_rmse` is the distance from each point to the matching wall, and `inlier_ratio` counts the points matched within 0.1 m. ICP is the default loop closure mode, and L cycles through off, oracle and ICP.
 
 In ICP mode, each new pose looks for old poses within `loop_search_radius` (3.5 m) of where the robot thinks it is and tries ICP on the 3 closest. A match becomes a loop closure only if ICP converged (an update smaller than `icp_tolerance`), `point_to_plane_rmse < icp_max_plane_rmse` (8 cm) and `inlier_ratio > icp_min_inlier_ratio` (50%). These thresholds come from 678 logged attempts in all three rooms with the true answer known. The rule kept 79 to 111 correct matches per setup and accepted no wrong ones. The older rule (nearest-point `rmse` under 5 cm) rejected almost every correct match at 180 beams. Set `icp_verbose = True` in `slam/config.py` to print every attempt.
 
@@ -148,7 +160,7 @@ run = latest_run()            # newest run in runs/, or load_run("runs/sample")
 run.summary["odometry_error_every_step"]      # RMSE, final and max position / heading error
 ```
 
-**ICP.** Scan pairs with a starting guess and the true answer, so you can score your ICP right away:
+**ICP.** Scan pairs with a starting guess and the true answer, so you can score ICP right away:
 
 ```python
 from slam.icp import icp
