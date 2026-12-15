@@ -166,7 +166,7 @@ def plot_comparison(results, brute_key, greedy_key, ylabel,
 def main():
     # Load the recorded simulation and construct the pose graph
     run = load_run("runs/sample")
-    graph = run.graph(loops="oracle")
+    graph = run.graph(loops="recorded")
 
     poses = graph.poses()
     n = len(graph.nodes)
@@ -179,7 +179,7 @@ def main():
 
     # Store the original loop closure edges and their measurements
     candidate_records = [
-        e for e in graph.edges if e.kind == "oracle"
+        e for e in graph.edges if e.kind == "loop"
     ]
 
     candidate_edges = [
