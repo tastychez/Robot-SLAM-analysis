@@ -1,7 +1,7 @@
 [project]
 name = "robot-slam-analysis"
 version = "0.1.0"
-description = "Add your description here"
+description = "2D pose graph SLAM simulator and spanning tree analysis for our discrete math final project"
 readme = "README.md"
 authors = [
     { name = "Zaraius", email = "zaraiusbillimoria@gmail.com" }

@@ -10,7 +10,7 @@ This experiment reproduces that result in our simulator. Then it uses spanning t
 MPLBACKEND=Agg .venv/bin/python experiments/trees_vs_uncertainty.py
 ```
 
-It takes about 7 seconds and opens no window. Every figure, table and number goes to `results/trees_vs_uncertainty/`. The seeds are fixed, so a rerun gives the same files. The math is in `slam/information.py` and its tests are in `tests/test_information.py`.
+It takes about 7 seconds and opens no window. Every figure, table and number goes to `results/trees_vs_uncertainty/`. The `results/` folder is not committed to git, so run the script once to make them. The seeds are fixed, so a rerun gives the same files. The math is in `slam/information.py` and its tests are in `tests/test_information.py`.
 
 ## What we compute
 

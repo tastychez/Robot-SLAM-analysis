@@ -1,6 +1,15 @@
-# Robot-SLAM-analysis
+# Robot SLAM Analysis
 
-A 2D pose graph SLAM simulator for our discrete math project. A differential-drive robot drives around a room with walls and obstacles. It has a lidar and wheel odometry, both with noise, and builds a pose graph as it goes. ICP scan matching finds real loop closures, and a Gauss-Newton optimizer pulls the whole graph back into place. We also study how the graph's structure (cycles, spanning trees) relates to map uncertainty (`experiments/README.md`).
+Our final project for Discrete Mathematics at Olin College. We built 2D pose graph SLAM in our own Python simulator and used graph theory to study it. A differential-drive robot drives around a room with walls and obstacles. It has a lidar and wheel odometry, both with noise, and builds a pose graph as it goes. ICP scan matching finds loop closures, and a Gauss-Newton optimizer pulls every pose back into place. We also test how the graph's structure (cycles and spanning trees) predicts how certain the map can be (`experiments/README.md`).
+
+![Simulator demo: the robot gets stuck on a wall, odometry drifts, and loop closures keep the SLAM estimate on the real robot](docs/slam_demo.gif)
+
+*The robot pushes into the right wall for a few seconds while its wheels keep turning, so odometry (gray circle) ends up meters off. ICP loop closures (blue lines) let the optimizer keep the SLAM estimate (blue ring) on the real robot (green), and the spanning tree count at the bottom climbs with every loop closure.*
+
+## Results
+
+- **SLAM vs odometry.** In the committed sample run (`runs/sample/`, autopilot with ICP loop closures, 39 m driven), odometry alone ends 1.78 m from the real robot. SLAM ends 2.3 cm away, using 16 loop closures. Replay it with `python run_sim.py --replay runs/sample`.
+- **Spanning trees predict map certainty.** Across 965 pose graphs from our simulator, the gain in certainty predicted from spanning trees alone matched the actual gain with a correlation of 0.9999. Choosing loop closures by how much they add to the spanning tree count reached half of the possible gain with fewer loop closures than adding them in time order. Details and figures are in `experiments/README.md`.
 
 ## Setup
 
@@ -49,7 +58,7 @@ python -m pytest                      # tests
 
 One view of a 10 x 6 m rectangular room, in the plain white style of the MathWorks Tech Talk "Understanding SLAM Using Pose Graph Optimization". Everything is drawn in the same room.
 
-For now the window starts with the real robot, its lidar and the pose graph drawn at the real poses, and the blue SLAM estimate appears once the first loop closure lets the optimizer run. The odometry estimate, its own copy of the pose graph and its scan points are still computed and saved every run. Press 2 to show them and 6 to hide the real-pose graph.
+The window starts with the real robot, its lidar and the pose graph drawn at the real poses. The blue SLAM estimate appears once the first loop closure lets the optimizer run. The odometry estimate, its own copy of the pose graph and its scan points are computed and saved every run. Press 2 to show them and 6 to hide the real-pose graph.
 
 - **Green circle** is the real robot.
 - **Gray circle** is where odometry (dead reckoning from the wheel encoders) thinks it is. It drifts because each wheel step has noise and the right wheel reads 0.4% long.
@@ -65,28 +74,33 @@ For now the window starts with the real robot, its lidar and the pose graph draw
 
 ## Code map
 
-| File | What it does | Status |
-|---|---|---|
-| `slam/config.py` | every tunable number (noise, lidar, keyframes, loop closure thresholds) | done |
-| `slam/geometry.py` | SE(2) helpers: `compose`, `inverse`, `between`, `transform_points` | done |
-| `slam/world.py` | walls, obstacles, raycasting, collisions | done |
-| `slam/robot.py` | true robot motion, gets stuck on walls | done |
-| `slam/sensors.py` | wheel odometry and lidar with noise | done |
-| `slam/controllers.py` | arrow keys and waypoint autopilot | done |
-| `slam/frontend.py` | keyframes, odometry edges, loop-closure search (oracle and ICP) | done |
-| `slam/pose_graph.py` | nodes, edges, edge error, g2o read/write | done |
-| `slam/graph_metrics.py` | Laplacian, connectivity, independent loops, spanning trees | done |
-| `slam/estimator.py` | SLAM estimate shown in blue | done |
-| `slam/icp.py` | ICP scan matching (point-to-plane least squares) | done |
-| `slam/information.py` | Fisher information, weighted spanning trees, effective resistance | done |
-| `slam/optimizer.py` | Gauss-Newton pose graph optimization | done |
-| `slam/recorder.py` | records every step, saves each run to its own folder automatically | done |
-| `slam/dataset.py` | `load_run` / `latest_run`: load a saved run, ICP test pairs, ready-made graphs | done |
-| `slam/metrics.py` | RMSE, final and max position / heading error vs ground truth | done |
-| `slam/sim.py` | wires it all together, no pygame, usable from notebooks | done |
-| `slam/viz.py`, `run_sim.py` | pygame window and command line | done |
-| `slam/hidpi_window.py` | sharp full-resolution window on Retina Macs (set `SLAM_NO_HIDPI=1` to turn it off) | done |
-| `experiments/trees_vs_uncertainty.py` | spanning trees vs map certainty, figures in `results/` | done |
+| File | What it does |
+|---|---|
+| `slam/config.py` | every tunable number (noise, lidar, keyframes, loop closure thresholds) |
+| `slam/geometry.py` | SE(2) helpers: `compose`, `inverse`, `between`, `transform_points` |
+| `slam/world.py` | walls, obstacles, raycasting, collisions |
+| `slam/robot.py` | true robot motion, gets stuck on walls |
+| `slam/sensors.py` | wheel odometry and lidar with noise |
+| `slam/controllers.py` | arrow keys and waypoint autopilot |
+| `slam/frontend.py` | keyframes, odometry edges, loop-closure search (oracle and ICP) |
+| `slam/pose_graph.py` | nodes, edges, edge error, g2o read/write |
+| `slam/graph_metrics.py` | Laplacian, connectivity, independent loops, spanning trees |
+| `slam/estimator.py` | SLAM estimate shown in blue |
+| `slam/icp.py` | ICP scan matching (point-to-plane least squares) |
+| `slam/information.py` | Fisher information, weighted spanning trees, effective resistance |
+| `slam/optimizer.py` | Gauss-Newton pose graph optimization |
+| `slam/recorder.py` | records every step, saves each run to its own folder automatically |
+| `slam/dataset.py` | `load_run` / `latest_run`: load a saved run, ICP test pairs, ready-made graphs |
+| `slam/metrics.py` | RMSE, final and max position / heading error vs ground truth |
+| `slam/sim.py` | wires it all together, no pygame, usable from notebooks |
+| `slam/viz.py`, `run_sim.py` | pygame window and command line |
+| `slam/hidpi_window.py` | sharp full-resolution window on Retina Macs (set `SLAM_NO_HIDPI=1` to turn it off) |
+| `experiments/trees_vs_uncertainty.py` | spanning trees vs map certainty, writes its figures and tables to `results/` (not committed, run it to make them) |
+| `tests/` | 67 pytest tests (`python -m pytest`) |
+| `test_optimizer_manual.py`, `test_optimizer_dataset.py` | quick optimizer checks on a hand-made 3-pose graph and on `runs/sample` (run with `python <file>`) |
+| `pose_graph_pseudocode.md` | the pose graph and optimizer plan, written before the code |
+| `runs/sample/` | the committed example run (see below) |
+| `docs/slam_demo.gif` | the demo at the top of this page |
 
 ## Conventions
 
@@ -97,7 +111,7 @@ For now the window starts with the real robot, its lidar and the pose graph draw
 
 ## How the parts fit
 
-**ICP** (`slam/icp.py`, done)
+**ICP** (`slam/icp.py`)
 
 ```python
 pose, stats = icp(source, target, init=None, max_iter=30, tolerance=1e-6, max_correspondence_distance=0.5)
@@ -112,13 +126,14 @@ ICP only uses point pairs within `icp_max_correspondence_distance` (0.5 m by def
 
 In ICP mode, each new pose looks for old poses within `loop_search_radius` (3.5 m) of where the robot thinks it is and tries ICP on the 3 closest. A match becomes a loop closure only if ICP converged (an update smaller than `icp_tolerance`), `point_to_plane_rmse < icp_max_plane_rmse` (8 cm) and `inlier_ratio > icp_min_inlier_ratio` (50%). These thresholds come from 678 logged attempts in all three rooms with the true answer known. The rule kept 79 to 111 correct matches per setup and accepted no wrong ones. The older rule (nearest-point `rmse` under 5 cm) rejected almost every correct match at 180 beams. Set `icp_verbose = True` in `slam/config.py` to print every attempt.
 
-**Optimizer** (`slam/optimizer.py`, done)
+**Optimizer** (`slam/optimizer.py`)
 
 ```python
 stats = optimize(graph, iterations=10, anchor=0)
-# update graph.nodes[k].pose in place (use graph.set_poses), pin the anchor node
-# use graph.edge_error(edge) for each residual and edge.info as its weight
-# return {"iterations", "error_before", "error_after"}  (graph.total_error())
+# Gauss-Newton: builds H and b from every edge (graph.edge_error for the residual, edge.info as the weight),
+# solves H dx = -b with the anchor pose pinned, and repeats until the correction is tiny
+# updates every pose in place with graph.set_poses
+# returns {"iterations", "error_before", "error_after"}  (graph.total_error())
 ```
 
 It runs automatically after every accepted loop closure, or when you press O.
@@ -175,3 +190,12 @@ print(run.evaluate(graph.poses()))            # RMSE / final error against the t
 - the room and settings: `world_size`, `world_segments`, `world_circles`, `dt`, `config_json`, `summary_json`
 
 Anything with "true" in the name is ground truth. Use it to check answers, never inside SLAM code. The `.g2o` files use the same format as the public Intel Research Lab dataset, so `PoseGraph.load_g2o` reads both.
+
+## References
+
+- Grisetti, G., Kümmerle, R., Stachniss, C., & Burgard, W. (2010). A tutorial on graph-based SLAM. *IEEE Intelligent Transportation Systems Magazine, 2*(4), 31–43. https://doi.org/10.1109/MITS.2010.939925
+- Khosoussi, K., Giamou, M., Sukhatme, G. S., Huang, S., Dissanayake, G., & How, J. P. (2019). Reliable graphs for SLAM. *The International Journal of Robotics Research, 38*(2–3), 260–298. https://doi.org/10.1177/0278364918823086
+- Khosoussi, K., Huang, S., & Dissanayake, G. (2016). Tree-connectivity: Evaluating the graphical structure of SLAM. In *2016 IEEE International Conference on Robotics and Automation (ICRA)* (pp. 1316–1322). IEEE. https://doi.org/10.1109/ICRA.2016.7487264
+- Macenski, S., & Jambrecic, I. (2021). SLAM Toolbox: SLAM for the dynamic world. *Journal of Open Source Software, 6*(61), 2783. https://doi.org/10.21105/joss.02783
+- MathWorks. (2020, July 16). *Understanding SLAM using pose graph optimization | Autonomous Navigation, part 3* [Video]. https://www.mathworks.com/videos/autonomous-navigation-part-3-understanding-slam-using-pose-graph-optimization-1594984678407.html
+- Stachniss, C. (2020). *Graph-based SLAM using pose graphs* [Video]. YouTube. https://www.youtube.com/watch?v=uHbRKvD8TWg

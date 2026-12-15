@@ -166,7 +166,7 @@ Load it in Python (from the repo root):
 
 Files
   data.npz            every number from the run (see the list in slam/dataset.py)
-  summary.json        RMSE / final error of odometry (and SLAM once the optimizer works), graph stats, settings
+  summary.json        RMSE / final error of odometry and SLAM, graph stats, settings
   replay.json         replay exactly:  python run_sim.py --replay {folder}
   graph_odom.g2o      pose graph as the robot built it (odometry guess + any loop closures it made)
   graph_oracle.g2o    odometry edges + ground-truth loop closures with noise (ready to test an optimizer)
